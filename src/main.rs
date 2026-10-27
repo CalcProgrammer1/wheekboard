@@ -65,6 +65,7 @@ mod c {
     #[repr(C)]
     pub struct Wayland {
         layer_shell: *const c_void,
+        fractional_scale_manager: *const c_void,
         virtual_keyboard_manager: *const c_void,
         input_method_v1: InputMethod,
         input_method_manager_v2: *const c_void,
@@ -79,6 +80,7 @@ mod c {
         fn new(outputs_manager: Outputs) -> Self {
             Wayland {
                 layer_shell: ptr::null(),
+                fractional_scale_manager: ptr::null(),
                 virtual_keyboard_manager: ptr::null(),
                 input_method_v1: InputMethod::null(),
                 input_method_manager_v2: ptr::null(),

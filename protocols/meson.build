@@ -15,7 +15,8 @@ wl_protos = [
   'virtual-keyboard-unstable-v1.xml',
   'input-method-unstable-v1.xml',
   'input-method-unstable-v2.xml',
-  'text-input-unstable-v3.xml'
+  'text-input-unstable-v3.xml',
+  'fractional-scale-v1.xml',
 ]
 wl_proto_sources = []
 foreach proto: wl_protos

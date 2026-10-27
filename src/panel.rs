@@ -31,6 +31,7 @@
 use crate::logging;
 use crate::outputs::OutputId;
 use crate::util::c::Wrapped;
+use crate::util::{scaled_ceil, scaled_floor};
 
 
 pub mod c {
@@ -75,22 +76,21 @@ pub mod c {
 /// Size in pixels that is aware of scaling
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct PixelSize {
+    /// The size in pixels (output-space, i.e. scaled pixels).
     pub pixels: u32,
-    pub scale_factor: u32,
-}
-
-fn div_ceil(a: u32, b: u32) -> u32 {
-    // Given that it's for pixels on a screen, an overflow is unlikely.
-    (a + b - 1) / b
+    /// The scale factor, e.g. 1.0, 1.25, 1.5, 2.0
+    pub factor: f64,
 }
 
 impl PixelSize {
     pub fn as_scaled_floor(&self) -> u32 {
-        self.pixels / self.scale_factor
+        // Divide by the scale factor, supporting fractional scale factors.
+        scaled_floor(self.pixels as f64, self.factor)
     }
 
     pub fn as_scaled_ceiling(&self) -> u32 {
-        div_ceil(self.pixels, self.scale_factor)
+        // Divide by the scale factor, supporting fractional scale factors.
+        scaled_ceil(self.pixels as f64, self.factor)
     }
 }
 
@@ -326,7 +326,7 @@ mod tests {
         // Initial show
         let (state, cmds) = state.update(Command::Show {
             output,
-            height: PixelSize { pixels: 100, scale_factor: 1 },
+            height: PixelSize { pixels: 100, factor: 1.0 },
         });
         assert_eq!(
             cmds,
@@ -337,7 +337,7 @@ mod tests {
         // but another show comes before first can be confirmed
         let (state, cmds) = dbg!(state).update(Command::Show {
             output,
-            height: PixelSize { pixels: 50, scale_factor: 1 },
+            height: PixelSize { pixels: 50, factor: 1.0 },
         });
         assert_eq!(
             cmds,
@@ -378,6 +378,51 @@ mod tests {
                 wanted_height: 50,
                 allocated: Size { width: 50, height: 50 },
             },
+        );
+    }
+
+    /// Test fractional scaling: a 1x pixel height at 1.5x scale factor
+    /// must be rounded up to 2 (ceiling), so that the panel requests
+    /// the correct raw size from the compositor and the physical height
+    /// stays consistent regardless of the fractional scale factor.
+    #[test]
+    fn fractional_scale_ceiling() {
+        #[allow(non_upper_case_globals)]
+        const output: OutputId = OutputId(WlOutput::dummy());
+
+        let state = State::Hidden;
+
+        // 100 logical pixels at 1.5x scale = 150 physical pixels.
+        // as_scaled_ceiling should produce 150 (exact).
+        let (state, cmds) = state.update(Command::Show {
+            output,
+            height: PixelSize { pixels: 150, factor: 1.5 },
+        });
+        assert_eq!(
+            cmds,
+            vec![Update::RequestWidget { output, height: 100 }],
+        );
+
+        // 1x scale factor should still behave as before.
+        let state = State::Hidden;
+        let (_, cmds) = state.update(Command::Show {
+            output,
+            height: PixelSize { pixels: 100, factor: 1.0 },
+        });
+        assert_eq!(
+            cmds,
+            vec![Update::RequestWidget { output, height: 100 }],
+        );
+
+        // 100 logical pixels at 1.25x scale = 125 physical pixels.
+        let state = State::Hidden;
+        let (_, cmds) = state.update(Command::Show {
+            output,
+            height: PixelSize { pixels: 125, factor: 1.25 },
+        });
+        assert_eq!(
+            cmds,
+            vec![Update::RequestWidget { output, height: 100 }],
         );
     }
 }

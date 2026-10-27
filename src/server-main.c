@@ -124,6 +124,9 @@ registry_handle_global (void *data,
     } else if (!strcmp (interface, zwp_input_method_manager_v2_interface.name)) {
         wayland->input_method_manager_v2 = wl_registry_bind(registry, name,
             &zwp_input_method_manager_v2_interface, 1);
+    } else if (!strcmp (interface, "wp_fractional_scale_manager_v1")) {
+        wayland->fractional_scale_manager = wl_registry_bind (registry, name,
+            &wp_fractional_scale_manager_v1_interface, 1);
     } else if (!strcmp (interface, "wl_output")) {
         struct wl_output *output = wl_registry_bind (registry, name,
             &wl_output_interface, 2);

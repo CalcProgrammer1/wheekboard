@@ -2,6 +2,7 @@
 #include "wayland.h"
 #include "panel.h"
 
+#include <gdk/gdkwayland.h>
 
 // Called from rust
 /// Destroys the widget
@@ -39,6 +40,66 @@ on_surface_configure(struct squeek_panel_manager *self, PhoshLayerSurface *surfa
                  "configured-height", &height,
                  NULL);
     squeek_panel_manager_configured(self, width, height);
+}
+
+/// Called by the compositor via wp_fractional_scale_v1 when the preferred
+/// scale for our surface changes.  Updates the Rust OutputState so the
+/// panel height is recomputed with the correct fractional scale factor.
+static void
+on_preferred_scale(void *data, struct wp_fractional_scale_v1 *fs, uint32_t scale)
+{
+    struct panel_manager *self = data;
+    if (!self->current_output) {
+        return;
+    }
+    squeek_outputs_set_fractional_scale(
+        squeek_wayland->outputs,
+        self->current_output,
+        scale
+    );
+}
+
+static const struct wp_fractional_scale_v1_listener fractional_scale_listener = {
+    .preferred_scale = on_preferred_scale,
+};
+
+/// Creates or recreates the wp_fractional_scale_v1 for the surface,
+/// so we get preferred_scale events from the compositor.
+static void
+setup_fractional_scale(struct panel_manager *self)
+{
+    if (!squeek_wayland || !squeek_wayland->fractional_scale_manager) {
+        return;
+    }
+    if (!self->window) {
+        return;
+    }
+
+    struct wl_surface *surface = phosh_layer_surface_get_wl_surface(self->window);
+    if (!surface) {
+        return;
+    }
+
+    if (self->fractional_scale) {
+        wp_fractional_scale_v1_destroy(self->fractional_scale);
+    }
+
+    self->fractional_scale = wp_fractional_scale_manager_v1_get_fractional_scale(
+        squeek_wayland->fractional_scale_manager,
+        surface
+    );
+    if (self->fractional_scale) {
+        wp_fractional_scale_v1_add_listener(
+            self->fractional_scale,
+            &fractional_scale_listener,
+            self
+        );
+        /* Flush so the compositor can send us the initial preferred_scale */
+        wl_surface_commit(surface);
+        wl_display_flush(
+            gdk_wayland_display_get_wl_display(gdk_display_get_default())
+        );
+    }
 }
 
 static void
@@ -107,7 +168,12 @@ panel_manager_request_widget (struct panel_manager *self, struct wl_output *outp
         make_widget(self);
     }
 
+    panel_manager_set_output(self, output);
+
     gtk_widget_show (GTK_WIDGET(self->window));
+
+    /* Set up fractional scaling after the surface is realized */
+    setup_fractional_scale(self);
 }
 
 struct panel_manager panel_manager_new(EekboardContextService *state, struct submission *submission, struct squeek_state_manager *state_manager, struct squeek_popover *popover)
@@ -120,6 +186,13 @@ struct panel_manager panel_manager_new(EekboardContextService *state, struct sub
         .current_output = NULL,
         .state_manager = state_manager,
         .popover = popover,
+        .fractional_scale = NULL,
     };
     return mgr;
+}
+
+void
+panel_manager_set_output(struct panel_manager *self, struct wl_output *output)
+{
+    self->current_output = output;
 }

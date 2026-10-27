@@ -211,6 +211,18 @@ impl DivCeil for i32 {
     }
 }
 
+/// Divide `a` by `b` and round up (ceiling division).
+/// Works with fractional scale factors.
+pub fn scaled_ceil(a: f64, b: f64) -> u32 {
+    (a / b).ceil() as u32
+}
+
+/// Divide `a` by `b` and round down (floor division).
+/// Works with fractional scale factors.
+pub fn scaled_floor(a: f64, b: f64) -> u32 {
+    (a / b).floor() as u32
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Rational<T> {
     pub numerator: T,

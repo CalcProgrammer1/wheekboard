@@ -255,6 +255,30 @@ pub mod c {
 
     // End callbacks
 
+    /// Called from C when wp_fractional_scale_v1 sends preferred_scale.
+    /// The `scale` parameter is the raw protocol value (numerator / 120).
+    #[no_mangle]
+    pub extern "C"
+    fn squeek_outputs_set_fractional_scale(raw_collection: COutputs, wl_output: WlOutput, scale: u32) {
+        let fractional_scale = scale as f64 / 120.0;
+        let outputs = raw_collection.clone_ref();
+        let mut collection = outputs.borrow_mut();
+        match collection.find_output_mut(wl_output) {
+            Some(output) => {
+                output.pending.fractional_scale = fractional_scale;
+                let state = output.pending;
+                collection.send_event(Event {
+                    change: ChangeType::Altered(state),
+                    output: OutputId(wl_output),
+                });
+            }
+            None => log_print!(
+                logging::Level::Warning,
+                "Got fractional scale on unknown output",
+            ),
+        };
+    }
+
     #[no_mangle]
     pub extern "C"
     fn squeek_outputs_free(outputs: COutputs) {
@@ -328,7 +352,7 @@ pub struct Millimeter(pub i32);
 impl DivCeil<i32> for Millimeter {
     type Output = Millimeter;
     fn div_ceil(self, other: i32) -> Self {
-        Self(self.0.div_ceil(other))
+        Self(DivCeil::div_ceil(self.0, other))
     }
 }
 
@@ -351,6 +375,9 @@ pub struct OutputState {
     pub current_mode: Option<Mode>,
     pub geometry: Option<Geometry>,
     pub scale: i32,
+    /// The fractional scale from wp_fractional_scale_v1.
+    /// When 0.0, the integer `scale` field is used as fallback.
+    pub fractional_scale: f64,
 }
 
 impl OutputState {
@@ -365,6 +392,7 @@ impl OutputState {
             current_mode: None,
             geometry: None,
             scale: 1,
+            fractional_scale: 0.0,
         }
     }
 
@@ -397,6 +425,7 @@ impl OutputState {
                 current_mode: Some(Mode { width, height } ),
                 geometry: Some(Geometry { transform, .. } ),
                 scale: _,
+                fractional_scale: _,
             } => Some(Self::transform_size(*width as u32, *height as u32, *transform)),
             OutputState {
                 current_mode: Some(Mode { width, height } ),
