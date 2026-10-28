@@ -2,11 +2,11 @@ gnome = import('gnome')
 
 #workaround due to https://github.com/mesonbuild/meson/issues/1687
 copy_schema = custom_target('copy-gschema-to-builddir',
-  input: 'sm.puri.Squeekboard.gschema.xml',
-  output: 'sm.puri.Squeekboard.gschema.xml',
+  input: 'sm.puri.Wheekboard.gschema.xml',
+  output: 'sm.puri.Wheekboard.gschema.xml',
   command: ['cp', '@INPUT@', '@OUTPUT@']
 )
-schemas = ['sm.puri.Squeekboard.gschema.xml']
+schemas = ['sm.puri.Wheekboard.gschema.xml']
 compile_schemas = custom_target('glib-compile-schemas',
   build_by_default: true,
   output: 'gschemas.compiled',
@@ -42,7 +42,7 @@ squeekboard_resources = gnome.compile_resources(
 desktopconf = configuration_data()
 desktopconf.set('bindir', bindir)
 
-desktop_file = 'sm.puri.Squeekboard.desktop'
+desktop_file = 'sm.puri.Wheekboard.desktop'
 
 i18n.merge_file(
     input: configure_file(

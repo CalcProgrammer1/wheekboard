@@ -1,14 +1,23 @@
-*squeekboard* - a Wayland on-screen keyboard
+*🐹 wheekboard 🐹* - a Wayland on-screen keyboard
 ========================================
 
-*Squeekboard* is the on-screen-keyboard input-method for Phosh. It is primarily designed for smartphones, tablet-PCs, and other devices with touchscreens.
+*Wheekboard* is the on-screen-keyboard input-method for Phosh. It is primarily designed for smartphones, tablet-PCs, and other devices with touchscreens.
 
-It squeaks because some Rust got inside.
+It still squeaks because some Rust got inside, but it's a different kind of squeak.
+
+Wheekboard is a fork of Squeekboard aimed at adding compatibility with other environments and customization options.
+
+This project has been developed with the assistance of free AI tools (primarily beam-free and laguna-s-2.1-free).  I'm not well versed in Rust but Squeekboard
+was my favorite OSK in Linux and it's been sitting relatively abandoned for a while.  I'd rather put free AI tools to work to get what I want than live with
+Squeekboard's flaws.  After each round of AI changes I've gone through manually and cleaned up unnecessary changes and done a sanity check.
+
+My goal with this project is primarily to get Squeekboard usable on platforms other than Phosh so it can be used on things like the Steam Deck and ARM gaming
+handhelds in desktop mode.
 
 Features
 --------
 
-### Present
+### Existing Squeekboard Features
 
 - GTK3
 - Custom keyboard layouts defined in yaml
@@ -17,13 +26,16 @@ Features
 - Use Wayland input method protocol to submit text
 - Use Wayland virtual keyboard protocol
 
-### TODO
+### New Wheekboard Features
 
-- [Port to GTK4 / GTK4-Layer-Shell](https://gitlab.gnome.org/World/Phosh/squeekboard/-/issues/64)
-- [Text prediction/correction](https://gitlab.gnome.org/World/Phosh/squeekboard/-/issues/54)
-- Use preedit
-- Submit actions like "next field" using a future Wayland protocol
-- Pick up DBus interface files from /usr/share
+- Split input event backend into an abstraction layer with the following backends
+  - Wayland input-method-v2 (existing Squeekboard backend)
+  - Wayland input-method-v1
+  - UInput
+- Proper Wayland fractional scaling support
+- Better integration with KDE Plasma
+  - Creates an invisible full-screen window when the keyboard is visible, which pushes the Plasma taskbar out of floating mode
+- Allow custom filenames for .yaml layouts rather than just the existing layout names
 
 Creating layouts
 -------------------

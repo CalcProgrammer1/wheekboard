@@ -1,16 +1,16 @@
 entry = configure_file(
     copy: true,
     input: 'entry.py',
-    output: 'squeekboard-entry',
+    output: 'wheekboard-entry',
     install: true,
     install_dir: bindir,
 )
 
-test_layout = custom_target('squeekboard-test-layout',
+test_layout = custom_target('wheekboard-test-layout',
     build_by_default: true,
     # meson doesn't track all inputs, cargo does
     build_always_stale: true,
-    output: ['squeekboard-test-layout'],
+    output: ['wheekboard-test-layout'],
     console: true,
     command: [cargo_build, '--rename', 'test_layout', '@OUTPUT@', '--bin', 'test_layout']
         + cargo_build_flags,

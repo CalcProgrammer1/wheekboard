@@ -1,5 +1,5 @@
 project(
-    'squeekboard',
+    'wheekboard',
     'c', 'rust',
     version: '1.44.0-alpha0',
     license: 'GPLv3',
@@ -73,13 +73,13 @@ dbusdir = join_paths(depdatadir, 'dbus-1/interfaces')
 schemasdir = datadir / 'glib-2.0' / 'schemas'
 
 conf_data = configuration_data()
-conf_data.set_quoted('GETTEXT_PACKAGE', 'squeekboard')
+conf_data.set_quoted('GETTEXT_PACKAGE', 'wheekboard')
 conf_data.set_quoted('LOCALEDIR', localedir)
 
 summary = [
         '',
         '------------------',
-        'squeekboard @0@'.format(meson.project_version()),
+        'wheekboard @0@'.format(meson.project_version()),
         '',
         '------------------',
         ''

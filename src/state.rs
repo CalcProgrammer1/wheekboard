@@ -392,7 +392,7 @@ Outcome:
 
                 let screen_aspect_ratio = {px_size.height as f64 / px_size.width as f64};
 
-                let gsettings = Settings::new("sm.puri.Squeekboard");
+                let gsettings = Settings::new("sm.puri.Wheekboard");
                 let scale_setting_horizontal = gsettings.double("scale-in-horizontal-screen-orientation");
                 let scale_setting_vertical = gsettings.double("scale-in-vertical-screen-orientation");
 
@@ -768,7 +768,7 @@ pub mod test {
         // TODO: Test with different settings for the scaling; at least the default (1.0), and another value.
         // Currently, this uses the value set on the system.
         // One can use the environment-variable `GSETTINGS_BACKEND=memory` to use the default-settings.
-        let gsettings = Settings::new("sm.puri.Squeekboard");
+        let gsettings = Settings::new("sm.puri.Wheekboard");
         let scale_setting_horizontal = gsettings.double("scale-in-horizontal-screen-orientation");
         let scale_setting_vertical = gsettings.double("scale-in-vertical-screen-orientation");
 
@@ -818,7 +818,7 @@ pub mod test {
         // TODO: Test with different settings for the scaling; at least the default (1.0), and another value.
         // Currently, this uses the value set on the system.
         // One can use the environment-variable `GSETTINGS_BACKEND=memory` to use the default-settings.
-        let gsettings = Settings::new("sm.puri.Squeekboard");
+        let gsettings = Settings::new("sm.puri.Wheekboard");
         let scale_setting_horizontal = gsettings.double("scale-in-horizontal-screen-orientation");
         let scale_setting_vertical = gsettings.double("scale-in-vertical-screen-orientation");
 
