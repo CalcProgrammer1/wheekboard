@@ -1,5 +1,6 @@
 #include "eekboard/eekboard-context-service.h"
 #include "wayland.h"
+#include "fullscreen_hint.h"
 #include "panel.h"
 
 #include <gdk/gdkwayland.h>
@@ -12,6 +13,7 @@ panel_manager_hide(struct panel_manager *self)
     if (self->window) {
         gtk_widget_hide (GTK_WIDGET (self->window));
     }
+    fullscreen_hint_hide();
 }
 
 static void
@@ -171,6 +173,8 @@ panel_manager_request_widget (struct panel_manager *self, struct wl_output *outp
     panel_manager_set_output(self, output);
 
     gtk_widget_show (GTK_WIDGET(self->window));
+
+    fullscreen_hint_show();
 
     /* Set up fractional scaling after the surface is realized */
     setup_fractional_scale(self);

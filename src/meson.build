@@ -13,6 +13,7 @@ config_h = configure_file(
 sources = [
   config_h,
   'dbus.c',
+  'fullscreen_hint.c',
   'imservice_v1.c',
   'imservice_v2.c',
   'panel.c',
