@@ -5,6 +5,7 @@ use gtk;
 use std::ffi::CString;
 use std::cmp::Ordering;
 use crate::actors;
+use crate::data::loading;
 use crate::layout::c::{ Bounds, EekGtkKeyboard };
 use crate::locale::{ OwnedTranslation, compare_current_locale };
 use crate::logging;
@@ -156,6 +157,8 @@ pub enum LayoutId {
     },
     /// Only affects what this input method presents
     Local(String),
+    /// A user-provided layout loaded from a file
+    Custom(String),
 }
 
 impl LayoutId {
@@ -163,6 +166,7 @@ impl LayoutId {
         match &self {
             LayoutId::System { kind: _, name } => name.as_str(),
             LayoutId::Local(name) => name.as_str(),
+            LayoutId::Custom(name) => name.as_str(),
         }
     }
 }
@@ -215,6 +219,7 @@ fn translate_layout_names(layouts: &Vec<LayoutId>) -> Vec<OwnedTranslation> {
                     ).unwrap_or_else(|| Status::Remaining(name.clone()))
             },
             LayoutId::Local (_) => unreachable!(),
+            LayoutId::Custom(name) => Status::Remaining(name.clone()),
         });
 
     translated_names
@@ -238,6 +243,10 @@ pub fn show(
         .map(|name| LayoutId::Local(name.to_string()))
         .collect();
 
+    let custom_layouts: Vec<LayoutId> = loading::get_custom_layouts().into_iter()
+        .map(LayoutId::Custom)
+        .collect();
+
     let settings = get_settings("org.gnome.desktop.input-sources");
     let inputs = settings
         .map(|settings| {
@@ -254,6 +263,7 @@ pub fn show(
     let all_layouts: Vec<LayoutId> = system_layouts.clone()
         .into_iter()
         .chain(overlay_layouts.clone().into_iter())
+        .chain(custom_layouts.clone().into_iter())
         .collect();
 
     let translated_names = translate_layout_names(&system_layouts);
@@ -264,11 +274,19 @@ pub fn show(
         .zip(system_layouts.clone().into_iter())
         .collect();
 
+    // Custom layouts are shown under their file name.
+    let custom_human: Vec<(OwnedTranslation, LayoutId)> = custom_layouts.iter()
+        .map(|l| (OwnedTranslation(l.get_name().to_string()), l.clone()))
+        .collect();
+    human_names.extend(custom_human);
+
     human_names.sort_unstable_by(|(tr_a, layout_a), (tr_b, layout_b)| {
         // Sort first by layout then name
         match (layout_a, layout_b) {
             (LayoutId::Local(_), LayoutId::System { .. }) => Ordering::Greater,
             (LayoutId::System { .. }, LayoutId::Local(_)) => Ordering::Less,
+            (LayoutId::Custom(_), LayoutId::System { .. }) => Ordering::Greater,
+            (LayoutId::System { .. }, LayoutId::Custom(_)) => Ordering::Less,
             _ => compare_current_locale(&tr_a.0, &tr_b.0)
         }
     });
@@ -333,12 +351,24 @@ pub fn show(
                                 .find(
                                     |choices| state == choices.get_name()
                                 ).unwrap();
-                            app_state
-                                .send(state::Event::OverlayChanged(layout.clone()))
-                                .or_print(
-                                    logging::Problem::Bug,
-                                    &format!("Can't send to state"),
-                                );
+                            if let LayoutId::Custom(name) = layout {
+                                app_state
+                                    .send(state::Event::LayoutChoice(state::LayoutChoice {
+                                        name: name.clone(),
+                                        source: state::LayoutSource::Other("file".into()),
+                                    }))
+                                    .or_print(
+                                        logging::Problem::Bug,
+                                        &format!("Can't send to state"),
+                                    );
+                            } else {
+                                app_state
+                                    .send(state::Event::OverlayChanged(layout.clone()))
+                                    .or_print(
+                                        logging::Problem::Bug,
+                                        &format!("Can't send to state"),
+                                    );
+                            }
                             set_visible_layout(layout)
                         });
                 },
