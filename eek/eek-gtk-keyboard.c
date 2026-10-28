@@ -38,8 +38,10 @@
 #include "src/popover.h"
 #include "src/submission.h"
 
+#ifdef HAVE_LIBFEEDBACK
 #define LIBFEEDBACK_USE_UNSTABLE_API
 #include <libfeedback.h>
+#endif
 
 #define SQUEEKBOARD_APP_ID "sm.puri.squeekboard"
 
@@ -56,7 +58,9 @@ typedef struct _EekGtkKeyboardPrivate
     Layout *keyboard; // unowned reference; it's kept in server-context
 
     GdkEventSequence *sequence; // unowned reference
+#ifdef HAVE_LIBFEEDBACK
     LfbEvent *event;
+#endif
 
     gulong kb_signal;
 } EekGtkKeyboardPrivate;
@@ -137,6 +141,7 @@ eek_gtk_keyboard_real_size_allocate (GtkWidget     *self,
         size_allocate (self, allocation);
 }
 
+#ifdef HAVE_LIBFEEDBACK
 static void
 on_event_triggered (LfbEvent      *event,
                     GAsyncResult  *res,
@@ -150,6 +155,7 @@ on_event_triggered (LfbEvent      *event,
                    lfb_event_get_event (event), err->message);
     }
 }
+#endif
 
 static void depress(EekGtkKeyboard *self,
                     gdouble x, gdouble y, guint32 time)
@@ -320,10 +326,12 @@ eek_gtk_keyboard_dispose (GObject *object)
         priv->keyboard = NULL;
     }
 
+#ifdef HAVE_LIBFEEDBACK
     if (priv->event) {
         g_clear_object (&priv->event);
         lfb_uninit ();
     }
+#endif
 
     G_OBJECT_CLASS (eek_gtk_keyboard_parent_class)->dispose (object);
 }
@@ -356,14 +364,18 @@ eek_gtk_keyboard_class_init (EekGtkKeyboardClass *klass)
 static void
 eek_gtk_keyboard_init (EekGtkKeyboard *self)
 {
+#ifdef HAVE_LIBFEEDBACK
     EekGtkKeyboardPrivate *priv = eek_gtk_keyboard_get_instance_private (EEK_GTK_KEYBOARD (self));
     g_autoptr(GError) err = NULL;
+#endif
 
+#ifdef HAVE_LIBFEEDBACK
     if (lfb_init(SQUEEKBOARD_APP_ID, &err)) {
         priv->event = lfb_event_new ("button-pressed");
     } else {
         g_warning ("Failed to init libfeedback: %s", err->message);
     }
+#endif
 
     GtkIconTheme *theme = gtk_icon_theme_get_default ();
 
@@ -443,15 +455,17 @@ eek_gtk_keyboard_new (EekboardContextService *eekservice,
 void
 eek_gtk_keyboard_emit_feedback (EekGtkKeyboard *self)
 {
-    EekGtkKeyboardPrivate *priv;
-
     g_return_if_fail (EEK_IS_GTK_KEYBOARD (self));
 
-    priv = eek_gtk_keyboard_get_instance_private (EEK_GTK_KEYBOARD (self));
+#ifdef HAVE_LIBFEEDBACK
+    EekGtkKeyboardPrivate *priv = eek_gtk_keyboard_get_instance_private (EEK_GTK_KEYBOARD (self));
     if (priv->event) {
         lfb_event_trigger_feedback_async (priv->event,
                                           NULL,
                                           (GAsyncReadyCallback)on_event_triggered,
                                           NULL);
     }
+#else
+    (void)self;
+#endif
 }

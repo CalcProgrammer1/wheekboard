@@ -234,8 +234,9 @@ pub fn show(
     unsafe { gtk::set_initialized() };
     let window = unsafe { gtk::Widget::from_glib_none(window.0) };
 
-    let overlay_layouts = resources::get_overlays().into_iter()
-        .map(|name| LayoutId::Local(name.to_string()));
+    let overlay_layouts: Vec<LayoutId> = resources::get_overlays().into_iter()
+        .map(|name| LayoutId::Local(name.to_string()))
+        .collect();
 
     let settings = get_settings("org.gnome.desktop.input-sources");
     let inputs = settings
@@ -252,7 +253,7 @@ pub fn show(
 
     let all_layouts: Vec<LayoutId> = system_layouts.clone()
         .into_iter()
-        .chain(overlay_layouts)
+        .chain(overlay_layouts.clone().into_iter())
         .collect();
 
     let translated_names = translate_layout_names(&system_layouts);
@@ -297,7 +298,13 @@ pub fn show(
 
     let action_group = gio::SimpleActionGroup::new();
 
-    if let Some(current_layout) = get_current_layout(popover, &system_layouts) {
+    let layouts_for_current = if system_layouts.is_empty() {
+        &all_layouts
+    } else {
+        &system_layouts
+    };
+
+    if let Some(current_layout) = get_current_layout(popover, layouts_for_current) {
         let current_layout_name = all_layouts.iter()
             .find(
                 |l| l.get_name() == current_layout.get_name()

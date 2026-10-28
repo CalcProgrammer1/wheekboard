@@ -15,7 +15,7 @@ use crate::layout;
 use crate::layout::ArrangementKind;
 use crate::logging;
 use crate::xdg;
-use crate::imservice::ContentPurpose;
+use crate::imservice_v1::ContentPurpose;
 
 
 const FALLBACK_LAYOUT_NAME: &str = "us";

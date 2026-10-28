@@ -24,8 +24,11 @@ mod c {
     use crate::actors::Destination;
     use crate::actors::popover;
     use crate::event_loop::driver;
-    use crate::imservice::IMService;
-    use crate::imservice::c::InputMethod;
+    use crate::backend_v1::WaylandV1Backend;
+    use crate::backend_v2::WaylandV2Backend;
+    use crate::backend_input::InputBackend;
+    use crate::backend_input::UinputBackend;
+    use crate::imservice_v1::c::InputMethod;
     use crate::layout;
     use crate::outputs::Outputs;
     use crate::state;
@@ -63,10 +66,12 @@ mod c {
     pub struct Wayland {
         layer_shell: *const c_void,
         virtual_keyboard_manager: *const c_void,
-        input_method_manager: *const c_void,
+        input_method_v1: InputMethod,
+        input_method_manager_v2: *const c_void,
         outputs: Wrapped<Outputs>,
         seat: *const c_void,
-        input_method: InputMethod,
+        input_method_context: InputMethod,
+        input_method_v2: *const c_void,
         virtual_keyboard: ZwpVirtualKeyboardV1,
     }
 
@@ -75,10 +80,12 @@ mod c {
             Wayland {
                 layer_shell: ptr::null(),
                 virtual_keyboard_manager: ptr::null(),
-                input_method_manager: ptr::null(),
+                input_method_v1: InputMethod::null(),
+                input_method_manager_v2: ptr::null(),
                 outputs: Wrapped::new(outputs_manager),
                 seat: ptr::null(),
-                input_method: InputMethod::null(),
+                input_method_context: InputMethod::null(),
+                input_method_v2: ptr::null(),
                 virtual_keyboard: ZwpVirtualKeyboardV1::null(),
             }
         }
@@ -114,14 +121,31 @@ mod c {
         let wayland_raw = &mut *wayland as *mut _;
         unsafe { init_wayland(wayland_raw); }
 
-        let vk = wayland.virtual_keyboard;
+        let backend_arg = std::env::var("SQUEEKBOARD_BACKEND").ok();
 
-        let imservice = if wayland.input_method.is_null() {
-            None
-        } else {
-            Some(IMService::new(wayland.input_method, state_manager.clone()))
+        let backend: Box<dyn InputBackend> = match backend_arg.as_deref() {
+            Some("uinput") => Box::new(UinputBackend::new()),
+            Some("wayland_v2") => {
+                let vk = wayland.virtual_keyboard;
+                let imservice = if wayland.input_method_v2.is_null() {
+                    None
+                } else {
+                    let im = crate::imservice_v2::c::InputMethod::from_raw(wayland.input_method_v2);
+                    Some(crate::imservice_v2::IMService::new(im, state_manager.clone()))
+                };
+                Box::new(WaylandV2Backend::new(vk, imservice))
+            },
+            _ => {
+                let vk = wayland.virtual_keyboard;
+                let imservice = if wayland.input_method_v1.is_null() {
+                    None
+                } else {
+                    Some(crate::imservice_v1::IMService::new(wayland.input_method_v1, state_manager.clone()))
+                };
+                Box::new(WaylandV1Backend::new(vk, imservice))
+            }
         };
-        let submission = Submission::new(vk, imservice);
+        let submission = Submission::new(backend);
         
         let popover = ArcWrapped::new(actors::popover::State::new(true));
 

@@ -18,17 +18,13 @@
  * */
 
 use std::collections::HashSet;
-use std::ffi::CString;
 
-use crate::vkeyboard::c::ZwpVirtualKeyboardV1;
-use crate::action::Modifier;
-use crate::imservice;
-use crate::imservice::IMService;
-use crate::keyboard::{ KeyCode, KeyStateId, Modifiers, PressType };
+use crate::action::{ KeySym, Modifier };
+use crate::backend_input::{ InputBackend, SubmitData, SubmittedAction };
+use crate::keyboard::{ KeyCode, KeyStateId };
 use crate::layout;
 use crate::util::vec_remove;
 use crate::vkeyboard;
-use crate::vkeyboard::VirtualKeyboard;
 
 // traits
 use std::iter::FromIterator;
@@ -60,43 +56,27 @@ pub mod c {
     fn submission_hint_available(submission: Submission) -> u8 {
         let submission = submission.clone_ref();
         let submission = submission.borrow();
-        let active = submission.imservice.as_ref()
-            .map(|imservice| imservice.is_active());
-        (Some(true) == active) as u8
+        let active = submission.backend.is_active();
+        (active) as u8
     }
 }
 
 #[derive(Clone, Copy)]
 pub struct Timestamp(pub u32);
 
-#[derive(Clone)]
-enum SubmittedAction {
-    /// A collection of keycodes that were pressed
-    VirtualKeyboard(Vec<KeyCode>),
-    IMService,
-}
-
 pub struct Submission {
-    imservice: Option<Box<IMService>>,
-    virtual_keyboard: VirtualKeyboard,
+    backend: Box<dyn InputBackend>,
     modifiers_active: Vec<(KeyStateId, Modifier)>,
     pressed: Vec<(KeyStateId, SubmittedAction)>,
     keymap_fds: Vec<vkeyboard::c::KeyMap>,
     keymap_idx: Option<usize>,
 }
 
-pub enum SubmitData<'a> {
-    Text(&'a CString),
-    Erase,
-    Keycodes,
-}
-
 impl Submission {
-    pub fn new(vk: ZwpVirtualKeyboardV1, imservice: Option<Box<IMService>>) -> Self {
+    pub fn new(backend: Box<dyn InputBackend>) -> Self {
         Submission {
-            imservice,
+            backend,
             modifiers_active: Vec::new(),
-            virtual_keyboard: VirtualKeyboard(vk),
             pressed: Vec::new(),
             keymap_fds: Vec::new(),
             keymap_idx: None,
@@ -110,80 +90,60 @@ impl Submission {
         key_id: KeyStateId,
         data: SubmitData,
         keycodes: &Vec<KeyCode>,
+        keysyms: &Vec<KeySym>,
         time: Timestamp,
     ) {
         let mods_are_on = !self.modifiers_active.is_empty();
 
-        let was_committed_as_text = match (&mut self.imservice, mods_are_on) {
-            (Some(imservice), false) => {
-                enum Outcome {
-                    Submitted(Result<(), imservice::SubmitError>),
-                    NotSubmitted,
-                }
-
-                let submit_outcome = match data {
-                    SubmitData::Text(text) => {
-                        Outcome::Submitted(imservice.commit_string(text))
-                    },
-                    SubmitData::Erase => {
-                        /* Delete_surrounding_text takes byte offsets,
-                         * so cannot work without get_surrounding_text.
-                         * This is a bug in the protocol.
-                         */
-                        // imservice.delete_surrounding_text(1, 0),
-                        Outcome::NotSubmitted
-                    },
-                    SubmitData::Keycodes => Outcome::NotSubmitted,
-                };
-
-                match submit_outcome {
-                    Outcome::Submitted(result) => {
-                        match result.and_then(|()| imservice.commit()) {
-                            Ok(()) => true,
-                            Err(imservice::SubmitError::NotActive) => false,
-                        }
-                    },
-                    Outcome::NotSubmitted => false,
-                }
-            },
-            (_, _) => false,
+        let was_committed_as_text = if !mods_are_on {
+            match data {
+                SubmitData::Text(text) => self.backend.commit_string(text.to_str().unwrap_or("")).is_ok(),
+                _ => false,
+            }
+        } else {
+            false
         };
 
         let submit_action = match was_committed_as_text {
             true => SubmittedAction::IMService,
             false => {
-                let keycodes_count = keycodes.len();
-                for keycode in keycodes.iter() {
-                    self.select_keymap(keycode.keymap_idx, time);
-                    let keycode = keycode.code;
-                    match keycodes_count {
-                        // Pressing a key made out of a single keycode is simple:
-                        // press on press, release on release.
-                        1 => self.virtual_keyboard.switch(
-                            keycode,
-                            PressType::Pressed,
-                            time,
-                        ),
-                        // A key made of multiple keycodes
-                        // has to submit them one after the other.
-                        _ => {
-                            self.virtual_keyboard.switch(
-                                keycode.clone(),
-                                PressType::Pressed,
-                                time,
-                            );
-                            self.virtual_keyboard.switch(
-                                keycode.clone(),
-                                PressType::Released,
-                                time,
-                            );
-                        },
-                    };
+                if !self.backend.has_virtual_keyboard() {
+                    self.backend.press_without_virtual_keyboard(
+                        data,
+                        keycodes,
+                        keysyms,
+                        &self.modifiers_active,
+                        time.0,
+                    )
+                } else if !keysyms.is_empty() && self.backend.try_send_keysym(
+                    keysyms,
+                    &self.modifiers_active,
+                    time.0,
+                ) {
+                    SubmittedAction::Keysym(keysyms.clone())
+                } else {
+                    let keycodes_count = keycodes.len();
+                    for keycode in keycodes.iter() {
+                        self.select_keymap(keycode.keymap_idx, time);
+                        let keycode = keycode.code;
+                        match keycodes_count {
+                            // Pressing a key made out of a single keycode is simple:
+                            // press on press, release on release.
+                            1 => {
+                                let _ = self.backend.send_key(keycode, true, time.0);
+                            },
+                            // A key made of multiple keycodes
+                            // has to submit them one after the other.
+                            _ => {
+                                let _ = self.backend.send_key(keycode.clone(), true, time.0);
+                                let _ = self.backend.send_key(keycode.clone(), false, time.0);
+                            },
+                        };
+                    }
+                    SubmittedAction::VirtualKeyboard(keycodes.clone())
                 }
-                SubmittedAction::VirtualKeyboard(keycodes.clone())
             },
         };
-        
         self.pressed.push((key_id, submit_action));
     }
     
@@ -194,24 +154,29 @@ impl Submission {
             match action {
                 // string already sent, nothing to do
                 SubmittedAction::IMService => {},
+                SubmittedAction::Keysym(keysyms) => {
+                    let depressed = self.modifiers_active.iter()
+                        .map(|(_id, m)| match m {
+                            Modifier::Shift => 1u32,
+                            Modifier::Control => 4,
+                            Modifier::Alt => 8,
+                            Modifier::Mod4 => 64,
+                        })
+                        .fold(0u32, |a, b| a | b);
+                    if let Some(ks) = keysyms.get(0) {
+                        let sym = xkbcommon::xkb::keysym_from_name(&ks.0, xkbcommon::xkb::KEYSYM_NO_FLAGS).raw();
+                        let _ = self.backend.send_keysym(sym, false, depressed, time.0);
+                    }
+                },
                 // no matter if the imservice got activated,
                 // keys must be released
                 SubmittedAction::VirtualKeyboard(keycodes) => {
-                    let keycodes_count = keycodes.len();
-                    match keycodes_count {
-                        1 => {
-                            let keycode = &keycodes[0];
+                    if self.backend.has_virtual_keyboard() && keycodes.len() == 1 {
+                        if let Some(keycode) = keycodes.get(0) {
                             self.select_keymap(keycode.keymap_idx, time);
-                            self.virtual_keyboard.switch(
-                                keycode.code,
-                                PressType::Released,
-                                time,
-                            );
-                        },
-                        // Design choice here: submit multiple all at press time
-                        // and do nothing at release time.
-                        _ => {},
-                    };
+                        }
+                    }
+                    self.backend.release_virtual_keyboard(&keycodes, time.0);
                 },
             }
         };
@@ -238,15 +203,15 @@ impl Submission {
     }
 
     fn update_modifiers(&mut self) {
-        let raw_modifiers = self.modifiers_active.iter()
+        let depressed = self.modifiers_active.iter()
             .map(|(_id, m)| match m {
-                Modifier::Shift => Modifiers::SHIFT,
-                Modifier::Control => Modifiers::CONTROL,
-                Modifier::Alt => Modifiers::MOD1,
-                Modifier::Mod4 => Modifiers::MOD4,
+                Modifier::Shift => 1u32,
+                Modifier::Control => 4,
+                Modifier::Alt => 8,
+                Modifier::Mod4 => 64,
             })
-            .fold(Modifiers::empty(), |m, n| m | n);
-        self.virtual_keyboard.set_modifiers_state(raw_modifiers);
+            .fold(0u32, |a, b| a | b);
+        let _ = self.backend.set_modifiers(depressed);
     }
 
     pub fn is_modifier_active(&self, modifier: Modifier) -> bool {
@@ -269,7 +234,7 @@ impl Submission {
             return;
         }
         self.modifiers_active = Vec::new();
-        self.virtual_keyboard.set_modifiers_state(Modifiers::empty())
+        let _ = self.backend.set_modifiers(0);
     }
 
     fn release_all_virtual_keys(&mut self, time: Timestamp) {
@@ -278,6 +243,7 @@ impl Submission {
             .filter_map(|(id, action)| {
                 match action {
                     SubmittedAction::VirtualKeyboard(_) => Some(id),
+                    SubmittedAction::Keysym(_) => Some(id),
                     _ => None,
                 }
             });
@@ -303,7 +269,7 @@ impl Submission {
             self.clear_all_modifiers();
             self.release_all_virtual_keys(time);
             let keymap = &self.keymap_fds[idx];
-            self.virtual_keyboard.update_keymap(keymap);
+            self.backend.update_keymap(keymap);
             self.modifiers_active = modifiers;
             self.update_modifiers();
         }

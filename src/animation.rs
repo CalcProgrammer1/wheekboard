@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use crate::imservice::ContentPurpose;
+use crate::imservice_v1::ContentPurpose;
 use crate::layout::ArrangementKind;
 use crate::outputs::OutputId;
 use crate::panel::PixelSize;

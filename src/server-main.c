@@ -118,8 +118,11 @@ registry_handle_global (void *data,
     } else if (!strcmp (interface, zwp_virtual_keyboard_manager_v1_interface.name)) {
         wayland->virtual_keyboard_manager = wl_registry_bind(registry, name,
             &zwp_virtual_keyboard_manager_v1_interface, 1);
+    } else if (!strcmp (interface, zwp_input_method_v1_interface.name)) {
+        wayland->input_method_v1 = wl_registry_bind(registry, name,
+            &zwp_input_method_v1_interface, 1);
     } else if (!strcmp (interface, zwp_input_method_manager_v2_interface.name)) {
-        wayland->input_method_manager = wl_registry_bind(registry, name,
+        wayland->input_method_manager_v2 = wl_registry_bind(registry, name,
             &zwp_input_method_manager_v2_interface, 1);
     } else if (!strcmp (interface, "wl_output")) {
         struct wl_output *output = wl_registry_bind (registry, name,
@@ -170,26 +173,22 @@ void init_wayland(struct squeek_wayland *wayland) {
         exit(1);
     }
     if (!wayland->virtual_keyboard_manager) {
-        g_error("No virtual keyboard manager Wayland global available.");
-        exit(1);
+        g_warning("No virtual keyboard manager Wayland global available.");
+    } else {
+        wayland->virtual_keyboard = zwp_virtual_keyboard_manager_v1_create_virtual_keyboard(
+            wayland->virtual_keyboard_manager,
+            wayland->seat);
     }
     if (!wayland->layer_shell) {
         g_error("No layer shell global available.");
         exit(1);
     }
-
-    if (!wayland->input_method_manager) {
-        g_warning("Wayland input method interface not available");
+    if (!wayland->input_method_v1) {
+        g_warning("Wayland input method v1 interface not available");
     }
-
-    if (wayland->input_method_manager) {
-        wayland->input_method = zwp_input_method_manager_v2_get_input_method(
-            wayland->input_method_manager,
-            wayland->seat);
-    }
-    if (wayland->virtual_keyboard_manager) {
-        wayland->virtual_keyboard = zwp_virtual_keyboard_manager_v1_create_virtual_keyboard(
-            wayland->virtual_keyboard_manager,
+    if (wayland->input_method_manager_v2) {
+        wayland->input_method_v2 = zwp_input_method_manager_v2_get_input_method(
+            wayland->input_method_manager_v2,
             wayland->seat);
     }
 
@@ -367,7 +366,9 @@ main (int argc, char **argv)
     g_autoptr (GError) err = NULL;
     g_autoptr(GOptionContext) opt_context = NULL;
 
+    static char *backend = NULL;
     const GOptionEntry options [] = {
+        { "backend", 0, 0, G_OPTION_ARG_STRING, &backend, "input backend (wayland_v1, wayland_v2, uinput)", "BACKEND" },
         { NULL, 0, 0, G_OPTION_ARG_NONE, NULL, NULL, NULL }
     };
     opt_context = g_option_context_new ("- A on screen keyboard");
@@ -377,6 +378,10 @@ main (int argc, char **argv)
     if (!g_option_context_parse (opt_context, &argc, &argv, &err)) {
         g_warning ("%s", err->message);
         return 1;
+    }
+
+    if (backend) {
+        setenv ("SQUEEKBOARD_BACKEND", backend, 1);
     }
 
     textdomain (GETTEXT_PACKAGE);

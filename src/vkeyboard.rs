@@ -20,6 +20,9 @@ pub mod c {
         pub fn null() -> Self {
             Self(ptr::null())
         }
+        pub fn is_null(&self) -> bool {
+            self.0.is_null()
+        }
     }
 
     #[repr(C)]
@@ -39,14 +42,13 @@ pub mod c {
     impl Drop for KeyMap {
         fn drop(&mut self) {
             unsafe {
-                close(self.fd as u32);
+                close(self.fd as i32);
             }
         }
     }
 
     extern "C" {
-        // From libc, to let KeyMap get deallocated.
-        fn close(fd: u32);
+        fn close(fd: i32) -> i32;
 
         pub fn eek_virtual_keyboard_v1_key(
             virtual_keyboard: ZwpVirtualKeyboardV1,

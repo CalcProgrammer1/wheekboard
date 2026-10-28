@@ -9,7 +9,7 @@ use crate::actors::external::debug;
 use crate::animation;
 use crate::event_loop;
 use crate::event_loop::ActorState;
-use crate::imservice::{ ContentHint, ContentPurpose };
+use crate::imservice_v1::{ ContentHint, ContentPurpose };
 use crate::layout::ArrangementKind;
 use crate::main;
 use crate::main::Commands;

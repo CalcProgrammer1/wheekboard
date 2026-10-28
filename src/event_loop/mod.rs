@@ -172,7 +172,7 @@ fn handle_event<S: ActorState>(
 mod test {
     use super::*;
     use crate::animation;
-    use crate::imservice::{ ContentHint, ContentPurpose };
+    use crate::imservice_v1::{ ContentHint, ContentPurpose };
     use crate::panel;
     use crate::state;
     use crate::state::{ Application, InputMethod, InputMethodDetails, Presence, visibility };

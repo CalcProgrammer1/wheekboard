@@ -13,7 +13,8 @@ config_h = configure_file(
 sources = [
   config_h,
   'dbus.c',
-  'imservice.c',
+  'imservice_v1.c',
+  'imservice_v2.c',
   'panel.c',
   'popover.c',
   'server-context-service.c',
@@ -38,6 +39,11 @@ generated_sources = declare_dependency(
 cc = meson.get_compiler('c')
 
 
+libfeedback_dep = dependency('libfeedback-0.0', required: false)
+if libfeedback_dep.found()
+  add_project_arguments('-DHAVE_LIBFEEDBACK=1', language: 'c')
+endif
+
 deps = [
   generated_sources,
   dependency('gio-2.0', version: '>=2.26.0'),
@@ -45,7 +51,7 @@ deps = [
   dependency('gnome-desktop-3.0', version: '>=3.0'),
   dependency('gtk+-3.0', version: '>=3.0'),
   dependency('libbsd'),
-  dependency('libfeedback-0.0'),
+  libfeedback_dep,
   dependency('wayland-client', version: '>=1.14'),
   dependency('xkbcommon'),
   cc.find_library('m'),

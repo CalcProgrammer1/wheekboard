@@ -33,10 +33,11 @@ use crate::keyboard::{KeyState, KeyCode, PressType};
 use crate::logging;
 use crate::popover;
 use crate::receiver;
-use crate::submission::{ Submission, SubmitData, Timestamp };
+use crate::backend_input::SubmitData;
+use crate::submission::{ Submission, Timestamp };
 use crate::util::find_max_double;
 
-use crate::imservice::ContentPurpose;
+use crate::imservice_v1::ContentPurpose;
 
 // Traits
 use crate::logging::Warn;
@@ -1102,6 +1103,10 @@ mod seat {
     ) {
         let button = shape.get_button(button_pos).unwrap();
         let action = button.action.clone();
+        let keysyms = match &action {
+            Action::Submit { keys, .. } => keys.clone(),
+            _ => Vec::new(),
+        };
         match action {
             Action::Submit {
                 text: Some(text),
@@ -1110,6 +1115,7 @@ mod seat {
                 button_pos.into(),
                 SubmitData::Text(&text),
                 &button.keycodes,
+                &keysyms,
                 time,
             ),
             Action::Submit {
@@ -1119,12 +1125,14 @@ mod seat {
                 button_pos.into(),
                 SubmitData::Keycodes,
                 &button.keycodes,
+                &keysyms,
                 time,
             ),
             Action::Erase => submission.handle_press(
                 button_pos.into(),
                 SubmitData::Erase,
                 &button.keycodes,
+                &keysyms,
                 time,
             ),
             _ => {},

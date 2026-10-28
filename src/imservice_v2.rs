@@ -42,16 +42,19 @@ pub mod c {
         pub fn null() -> Self {
             Self(ptr::null())
         }
+        pub fn from_raw(ptr: *const c_void) -> Self {
+            Self(ptr)
+        }
     }
 
     extern "C" {
-        fn imservice_destroy_im(im: InputMethod);
+        fn imservice_v2_destroy_im(im: InputMethod);
 
         #[allow(improper_ctypes)] // IMService will never be dereferenced in C
-        pub fn imservice_connect_listeners(im: InputMethod, imservice: *const IMService);
-        pub fn eek_input_method_commit_string(im: InputMethod, text: *const c_char);
-        pub fn eek_input_method_delete_surrounding_text(im: InputMethod, before: u32, after: u32);
-        pub fn eek_input_method_commit(im: InputMethod, serial: u32);
+        pub fn imservice_v2_connect_listeners(im: InputMethod, imservice: *const IMService);
+        pub fn eek_input_method_v2_commit_string(im: InputMethod, text: *const c_char);
+        pub fn eek_input_method_v2_delete_surrounding_text(im: InputMethod, before: u32, after: u32);
+        pub fn eek_input_method_v2_commit(im: InputMethod, serial: u32);
     }
     
     // The following defined in Rust. TODO: wrap naked pointers to Rust data inside RefCells to prevent multiple writers
@@ -59,7 +62,7 @@ pub mod c {
     // TODO: is unsafe needed here?
     #[no_mangle]
     pub extern "C"
-    fn imservice_handle_input_method_activate(imservice: *mut IMService,
+    fn imservice_v2_handle_input_method_activate(imservice: *mut IMService,
         im: InputMethod)
     {
         let imservice = check_imservice(imservice, im).unwrap();
@@ -72,7 +75,7 @@ pub mod c {
     
     #[no_mangle]
     pub extern "C"
-    fn imservice_handle_input_method_deactivate(imservice: *mut IMService,
+    fn imservice_v2_handle_input_method_deactivate(imservice: *mut IMService,
         im: InputMethod)
     {
         let imservice = check_imservice(imservice, im).unwrap();
@@ -84,7 +87,7 @@ pub mod c {
     
     #[no_mangle]
     pub extern "C"
-    fn imservice_handle_surrounding_text(imservice: *mut IMService,
+    fn imservice_v2_handle_surrounding_text(imservice: *mut IMService,
         im: InputMethod,
         text: *const c_char, cursor: u32, _anchor: u32)
     {
@@ -100,19 +103,14 @@ pub mod c {
     
     #[no_mangle]
     pub extern "C"
-    fn imservice_handle_content_type(imservice: *mut IMService,
+    fn imservice_v2_handle_content_type(imservice: *mut IMService,
         im: InputMethod,
         hint: u32, purpose: u32)
     {
         let imservice = check_imservice(imservice, im).unwrap();
         imservice.pending = IMProtocolState {
             content_hint: {
-                ContentHint::from_bits(hint)
-                    .or_print(
-                        logging::Problem::Warning,
-                        "Received invalid hint flags",
-                    )
-                    .unwrap_or(ContentHint::NONE)
+                ContentHint::from_bits_truncate(hint)
             },
             content_purpose: {
                 ContentPurpose::try_from(purpose)
@@ -128,7 +126,7 @@ pub mod c {
     
     #[no_mangle]
     pub extern "C"
-    fn imservice_handle_text_change_cause(imservice: *mut IMService,
+    fn imservice_v2_handle_text_change_cause(imservice: *mut IMService,
         im: InputMethod,
         cause: u32)
     {
@@ -148,7 +146,7 @@ pub mod c {
     
     #[no_mangle]
     pub extern "C"
-    fn imservice_handle_done(imservice: *mut IMService,
+    fn imservice_v2_handle_done(imservice: *mut IMService,
         im: InputMethod)
     {
         let imservice = check_imservice(imservice, im).unwrap();
@@ -161,11 +159,11 @@ pub mod c {
     // TODO: this is really untested
     #[no_mangle]
     pub extern "C"
-    fn imservice_handle_unavailable(imservice: *mut IMService,
+    fn imservice_v2_handle_unavailable(imservice: *mut IMService,
         im: InputMethod)
     {
         let imservice = check_imservice(imservice, im).unwrap();
-        unsafe { imservice_destroy_im(im); }
+        unsafe { imservice_v2_destroy_im(im); }
 
         // no need to care about proper double-buffering,
         // the keyboard is already decommissioned
@@ -202,47 +200,7 @@ pub mod c {
     }
 }
 
-
-bitflags!{
-    /// Map to `text_input_unstable_v3.content_hint` values
-    pub struct ContentHint: u32 {
-        const NONE = 0x0;
-        const COMPLETION = 0x1;
-        const SPELLCHECK = 0x2;
-        const AUTO_CAPITALIZATION = 0x4;
-        const LOWERCASE = 0x8;
-        const UPPERCASE = 0x10;
-        const TITLECASE = 0x20;
-        const HIDDEN_TEXT = 0x40;
-        const SENSITIVE_DATA = 0x80;
-        const LATIN = 0x100;
-        const MULTILINE = 0x200;
-    }
-}
-
-/// Map to `text_input_unstable_v3.content_purpose` values
-///
-/// ```
-/// use rs::imservice::ContentPurpose;
-/// assert_eq!(ContentPurpose::Alpha as u32, 1);
-/// ```
-#[derive(Debug, Copy, Clone, PartialEq)]
-pub enum ContentPurpose {
-    Normal = 0,
-    Alpha = 1,
-    Digits = 2,
-    Number = 3,
-    Phone = 4,
-    Url = 5,
-    Email = 6,
-    Name = 7,
-    Password = 8,
-    Pin = 9,
-    Date = 10,
-    Time = 11,
-    Datetime = 12,
-    Terminal = 13,
-}
+use crate::imservice_v1::{ ContentHint, ContentPurpose };
 
 // Utilities from ::logging need a printable error type
 pub struct UnrecognizedValue;
@@ -253,29 +211,6 @@ impl fmt::Display for UnrecognizedValue {
     }
 }
 
-impl TryFrom<u32> for ContentPurpose {
-    type Error = UnrecognizedValue;
-    fn try_from(num: u32) -> Result<Self, Self::Error> {
-        use self::ContentPurpose::*;
-        match num {
-            0 => Ok(Normal),
-            1 => Ok(Alpha),
-            2 => Ok(Digits),
-            3 => Ok(Number),
-            4 => Ok(Phone),
-            5 => Ok(Url),
-            6 => Ok(Email),
-            7 => Ok(Name),
-            8 => Ok(Password),
-            9 => Ok(Pin),
-            10 => Ok(Date),
-            11 => Ok(Time),
-            12 => Ok(Datetime),
-            13 => Ok(Terminal),
-            _ => Err(UnrecognizedValue),
-        }
-    }
-}
 
 /// Map to `text_input_unstable_v3.change_cause` values
 #[derive(Debug, Clone)]
@@ -351,7 +286,7 @@ impl IMService {
             serial: Wrapping(0u32),
         });
         unsafe {
-            c::imservice_connect_listeners(
+            c::imservice_v2_connect_listeners(
                 im,
                 imservice.as_ref() as *const IMService,
             );
@@ -363,7 +298,7 @@ impl IMService {
         match self.current.active {
             true => {
                 unsafe {
-                    c::eek_input_method_commit_string(self.im, text.as_ptr())
+                    c::eek_input_method_v2_commit_string(self.im, text.as_ptr())
                 }
                 Ok(())
             },
@@ -378,7 +313,7 @@ impl IMService {
         match self.current.active {
             true => {
                 unsafe {
-                    c::eek_input_method_delete_surrounding_text(
+                    c::eek_input_method_v2_delete_surrounding_text(
                         self.im,
                         before, after,
                     )
@@ -389,11 +324,11 @@ impl IMService {
         }
     }
 
-    pub fn commit(&mut self) -> Result<(), SubmitError> {
+    pub fn commit(&self) -> Result<(), SubmitError> {
         match self.current.active {
             true => {
                 unsafe {
-                    c::eek_input_method_commit(self.im, self.serial.0)
+                    c::eek_input_method_v2_commit(self.im, self.serial.0)
                 }
                 Ok(())
             },
