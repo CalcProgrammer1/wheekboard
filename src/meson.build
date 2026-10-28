@@ -108,7 +108,7 @@ libsqueekboard = static_library('libsqueekboard',
     '-DEEK_COMPILATION=1'],
 )
 
-squeekboard = executable('squeekboard',
+wheekboard = executable('wheekboard',
   'server-main.c',
   link_with: libsqueekboard,
   include_directories: [include_directories('..'), include_directories('../eek')],

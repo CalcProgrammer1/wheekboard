@@ -1,0 +1,5 @@
+tools/wheekboard-restyled usr/bin
+usr/bin/wheekboard /usr/bin
+usr/share/applications/*.desktop usr/share/wheekboard/
+usr/share/glib-2.0/schemas/
+usr/share/locale/

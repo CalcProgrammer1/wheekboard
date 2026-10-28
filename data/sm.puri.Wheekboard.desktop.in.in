@@ -1,8 +1,8 @@
 [Desktop Entry]
-Name=Squeekboard
+Name=Wheekboard
 GenericName=On Screen Keyboard
 Comment=An on screen virtual keyboard
-Exec=@bindir@/squeekboard
+Exec=@bindir@/wheekboard
 Icon=input-keyboard-symbolic
 Terminal=false
 Type=Application

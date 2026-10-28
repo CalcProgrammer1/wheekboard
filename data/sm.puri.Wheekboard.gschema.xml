@@ -1,6 +1,6 @@
 <schemalist>
-  <schema id="sm.puri.Squeekboard"
-          path="/sm/puri/Squeekboard/" >
+  <schema id="sm.puri.Wheekboard"
+          path="/sm.puri.Wheekboard/" >
     <key name='scale-in-horizontal-screen-orientation' type='d'>
       <range min="0.50" max="2.00"/>
       <default>1.00</default>
