@@ -14,6 +14,7 @@ use super::parsing;
 use crate::layout;
 use crate::layout::ArrangementKind;
 use crate::logging;
+use crate::resources;
 use crate::xdg;
 use crate::imservice_v1::ContentPurpose;
 
@@ -252,6 +253,41 @@ fn load_layout_data_with_fallback(
     panic!("No useful layout found!");
 }
 
+/// Returns the names of custom layout files found in the layout storage
+/// directory (e.g. `~/.local/share/squeekboard/keyboards`).
+/// Names are relative paths without the `.yaml` extension.
+pub fn get_custom_layouts() -> Vec<String> {
+    let base = env::var_os("SQUEEKBOARD_KEYBOARDSDIR")
+        .map(PathBuf::from)
+        .or_else(|| xdg::data_path("squeekboard/keyboards"));
+
+    let mut result = Vec::new();
+    if let Some(base) = base {
+        collect_yaml_layouts(&base, &base, &mut result);
+    }
+
+    // Avoid duplicating built-in or overlay layouts.
+    result.retain(|name| resources::get_keyboard(name).is_none());
+    result.sort();
+    result.dedup();
+    result
+}
+
+fn collect_yaml_layouts(base: &std::path::Path, dir: &std::path::Path, out: &mut Vec<String>) {
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                collect_yaml_layouts(base, &path, out);
+            } else if path.extension().and_then(|e| e.to_str()) == Some("yaml") {
+                if let Ok(rel) = path.strip_prefix(base) {
+                    let stem = rel.with_extension("");
+                    out.push(stem.to_string_lossy().replace('\\', "/"));
+                }
+            }
+        }
+}
+}
 pub fn load_layout(
     name: &String,
     kind: ArrangementKind,
