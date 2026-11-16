@@ -377,8 +377,8 @@ main (int argc, char **argv)
     const GOptionEntry options [] = {
         { "backend", 'b', 0, G_OPTION_ARG_STRING, &backend, "input backend (wayland_v1, wayland_v2, uinput)", "BACKEND" },
         { "force-show", 'f', 0, G_OPTION_ARG_NONE, &force_show, "Force the keyboard to be visible", NULL },
-        { "scale-horizontal", 'h', 0, G_OPTION_ARG_DOUBLE, &scale_in_horizontal, "Scale factor for keyboard height in landscape orientation", "SCALE" },
-        { "scale-vertical", 'v', 0, G_OPTION_ARG_DOUBLE, &scale_in_vertical, "Scale factor for keyboard height in portrait orientation", "SCALE" },
+        { "scale-horizontal", 'h', 0, G_OPTION_ARG_DOUBLE, &scale_in_horizontal, "Percentage of screen height for keyboard height in landscape orientation", "PERCENT" },
+        { "scale-vertical", 'v', 0, G_OPTION_ARG_DOUBLE, &scale_in_vertical, "Percentage of screen height for keyboard height in portrait orientation", "PERCENT" },
         { "fit-panel", 'p', 0, G_OPTION_ARG_NONE, &fit_panel, "Set layout-shape-changes-to-fit-panel to true", NULL },
         { NULL, 0, 0, G_OPTION_ARG_NONE, NULL, NULL, NULL }
     };
@@ -395,12 +395,17 @@ main (int argc, char **argv)
         setenv ("SQUEEKBOARD_BACKEND", backend, 1);
     }
 
-    // Set scale from command line if provided, to override GSettings
+    // Set scale from command line if provided, to override GSettings.
+    // The values are percentages of the screen height, clamped to [0, 100].
     if (scale_in_horizontal >= 0.0) {
+        if (scale_in_horizontal > 100.0)
+            scale_in_horizontal = 100.0;
         g_autoptr(GSettings) settings = g_settings_new ("sm.puri.Wheekboard");
         g_settings_set_double (settings, "scale-in-horizontal-screen-orientation", scale_in_horizontal);
     }
     if (scale_in_vertical >= 0.0) {
+        if (scale_in_vertical > 100.0)
+            scale_in_vertical = 100.0;
         g_autoptr(GSettings) settings = g_settings_new ("sm.puri.Wheekboard");
         g_settings_set_double (settings, "scale-in-vertical-screen-orientation", scale_in_vertical);
     }
