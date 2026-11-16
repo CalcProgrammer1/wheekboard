@@ -98,6 +98,15 @@ $ busctl call --user sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true
 
 or by using the environment-variable `SQUEEKBOARD_DEBUG=force_show`.
 
+Alternatively, pass `--force-show` (or `-f`) on the command line:
+
+```sh
+$ src/wheekboard --force-show
+```
+
+This is useful when no D-Bus service is available to request the keyboard, so it
+starts visible instead of hidden with no way to show it.
+
 ### What the compositor has to support
 
 A compatible compositor has to support the protocols:

@@ -370,8 +370,10 @@ main (int argc, char **argv)
     g_autoptr(GOptionContext) opt_context = NULL;
 
     static char *backend = NULL;
+    static gboolean force_show = FALSE;
     const GOptionEntry options [] = {
         { "backend", 0, 0, G_OPTION_ARG_STRING, &backend, "input backend (wayland_v1, wayland_v2, uinput)", "BACKEND" },
+        { "force-show", 'f', 0, G_OPTION_ARG_NONE, &force_show, "Force the keyboard to be visible", NULL },
         { NULL, 0, 0, G_OPTION_ARG_NONE, NULL, NULL, NULL }
     };
     opt_context = g_option_context_new ("- A on screen keyboard");
@@ -397,6 +399,8 @@ main (int argc, char **argv)
     }
 
     debug_flags = parse_debug_env ();
+    if (force_show)
+        debug_flags |= SQUEEKBOARD_DEBUG_FLAG_FORCE_SHOW;
     eek_init ();
 
     phosh_theme_init ();
