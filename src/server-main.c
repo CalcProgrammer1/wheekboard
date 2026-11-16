@@ -371,9 +371,15 @@ main (int argc, char **argv)
 
     static char *backend = NULL;
     static gboolean force_show = FALSE;
+    static gdouble scale_in_horizontal = -1.0;
+    static gdouble scale_in_vertical = -1.0;
+    static gboolean fit_panel = FALSE;
     const GOptionEntry options [] = {
-        { "backend", 0, 0, G_OPTION_ARG_STRING, &backend, "input backend (wayland_v1, wayland_v2, uinput)", "BACKEND" },
+        { "backend", 'b', 0, G_OPTION_ARG_STRING, &backend, "input backend (wayland_v1, wayland_v2, uinput)", "BACKEND" },
         { "force-show", 'f', 0, G_OPTION_ARG_NONE, &force_show, "Force the keyboard to be visible", NULL },
+        { "scale-horizontal", 'h', 0, G_OPTION_ARG_DOUBLE, &scale_in_horizontal, "Scale factor for keyboard height in landscape orientation", "SCALE" },
+        { "scale-vertical", 'v', 0, G_OPTION_ARG_DOUBLE, &scale_in_vertical, "Scale factor for keyboard height in portrait orientation", "SCALE" },
+        { "fit-panel", 'p', 0, G_OPTION_ARG_NONE, &fit_panel, "Set layout-shape-changes-to-fit-panel to true", NULL },
         { NULL, 0, 0, G_OPTION_ARG_NONE, NULL, NULL, NULL }
     };
     opt_context = g_option_context_new ("- A on screen keyboard");
@@ -387,6 +393,21 @@ main (int argc, char **argv)
 
     if (backend) {
         setenv ("SQUEEKBOARD_BACKEND", backend, 1);
+    }
+
+    // Set scale from command line if provided, to override GSettings
+    if (scale_in_horizontal >= 0.0) {
+        g_autoptr(GSettings) settings = g_settings_new ("sm.puri.Wheekboard");
+        g_settings_set_double (settings, "scale-in-horizontal-screen-orientation", scale_in_horizontal);
+    }
+    if (scale_in_vertical >= 0.0) {
+        g_autoptr(GSettings) settings = g_settings_new ("sm.puri.Wheekboard");
+        g_settings_set_double (settings, "scale-in-vertical-screen-orientation", scale_in_vertical);
+    }
+    // Set layout-stretching from command line if provided
+    if (fit_panel) {
+        g_autoptr(GSettings) settings = g_settings_new ("sm.puri.Wheekboard");
+        g_settings_set_boolean (settings, "layout-shape-changes-to-fit-panel", TRUE);
     }
 
     textdomain (GETTEXT_PACKAGE);

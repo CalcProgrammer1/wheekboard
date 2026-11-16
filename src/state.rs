@@ -443,14 +443,15 @@ Outcome:
                         // Set the height of the panel for the layout.
                         // Use ceil() to round up fractional pixel heights,
                         // ensuring consistent physical size at fractional scaling (e.g. 125%, 150%, 175%).
+                        // The panel height is scaled by the scale setting, capped at 80% of screen height.
                         pixels: if screen_width < screen_height {
                                  (panel_height as f64 * scale_setting_vertical)
-                                    .min(px_size.height as f64 * (2.0 / 3.0))
+                                    .min(px_size.height as f64 * 0.8 * scale_setting_vertical)
                                     .ceil() as u32
                                 }
                                 else {
                                  (panel_height as f64 * scale_setting_horizontal)
-                                    .min(px_size.height as f64 * (2.0 / 3.0))
+                                    .min(px_size.height as f64 * 0.8 * scale_setting_horizontal)
                                     .ceil() as u32
                                 },
                     },
