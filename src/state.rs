@@ -18,7 +18,6 @@ use crate::outputs::{Millimeter, OutputId, OutputState};
 use crate::panel;
 use crate::panel::PixelSize;
 use crate::popover;
-use crate::util::Rational;
 use gio::Settings;
 use gdk::prelude::SettingsExt;
 use std::cmp;
@@ -215,6 +214,15 @@ pub struct Application {
     pub overlay_layout: Option<popover::LayoutId>,
 }
 
+/// Compute the panel height in pixels as a percentage of the available
+/// screen height, capped at the available height so 100 % never exceeds
+/// the screen.
+fn panel_height_from_percentage(available_height: f64, scale_pct: f64) -> u32 {
+    (available_height * scale_pct / 100.0)
+        .min(available_height)
+    .ceil() as u32
+}
+
 impl Application {
     /// A conservative default, ignoring the actual state of things.
     /// It will initially show the keyboard for a blink.
@@ -361,77 +369,41 @@ Outcome:
             .map(|px_size| {
                 // Assume isotropy.
                 // Pixel / Millimeter
-                let pixel_density = output.get_physical_size()
-                    .and_then(|size| size.width)
-                    .map(|width| Rational {
-                        numerator: px_size.width as i32, // Pixel
-                        denominator: width.0 as u32, // Millimeter
-                    })
-                    // Default to the pixel-density of the Librem 5 (~281 DPI).
-                    .unwrap_or(Rational {
-                        numerator: 720, // Pixel
-                        denominator: 65, // Millimeter
-                    });
-
-                // Based on what works well on the Librem 5.
-                // Exceeding that, probably wastes space. Reducing it, makes typing harder.
-                const IDEAL_BUTTON_SIZE: Rational<Millimeter> = Rational {
-                    numerator: Millimeter(948), // 9.48 mm
-                    denominator: 100, // Increase precision to 0.01 mm.
-                };
-
-                // TODO: Calculate this, based on the selected layout.
-                const ROW_COUNT: u32 = 4;
-
-                let ideal_panel_height = IDEAL_BUTTON_SIZE * ROW_COUNT as i32;
-                let ideal_panel_height_px = (ideal_panel_height * pixel_density).ceil().0 as u32;
 
                 let screen_width = output.get_physical_size().unwrap().width.unwrap_or(Millimeter(60));
                 let screen_height = output.get_physical_size().unwrap().height.unwrap_or(Millimeter(120));
                 let screen_size_short_side = cmp::min(screen_width, screen_height);
 
-                let screen_aspect_ratio = {px_size.height as f64 / px_size.width as f64};
-
                 let gsettings = Settings::new("sm.puri.Wheekboard");
                 let scale_setting_horizontal = gsettings.double("scale-in-horizontal-screen-orientation");
                 let scale_setting_vertical = gsettings.double("scale-in-vertical-screen-orientation");
 
-                // Reduce height, to match what the layout can fill.
-                // For this, we need to guess if normal or wide will be picked.
+                // Choose the layout arrangement based on the screen's physical dimensions.
                 // This must match `eek_gtk_keyboard.c::get_type`.
                 // TODO: query layout database and choose one directly
-                let (arrangement, layout_aspect_ratio) = {
-                    // TODO: Check if there is a better size-range for using the compact layout.
-                    if screen_width < screen_height && screen_size_short_side < Millimeter(115) {(
-                        ArrangementKind::Base,
-                        Rational {
-                            numerator: 700,
-                            denominator: 1200,
-                        },
-                    )} else {(
-                        ArrangementKind::Wide,
-                        Rational {
-                            numerator: 500,
-                            denominator: 1600,
-                        },
-                    )}
+                let arrangement = if screen_width < screen_height && screen_size_short_side < Millimeter(115) {
+                    ArrangementKind::Base
+                } else {
+                    ArrangementKind::Wide
                 };
 
-                let recommended_panel_height
-                    = cmp::min(
-                        ideal_panel_height_px,
-                        (layout_aspect_ratio * px_size.width as i32).ceil() as u32,
-                    );
-
-                      let panel_height = {
-                                if arrangement == ArrangementKind::Base && screen_width < screen_height {
-                            cmp::min((px_size.height as f64 / (screen_aspect_ratio / (7.0 / 12.0))) as u32, px_size.height / 2)}
-                           else if arrangement == ArrangementKind::Wide && screen_width < screen_height {
-                            cmp::min((px_size.height as f64 / (screen_aspect_ratio / (5.0 / 16.0))) as u32, px_size.height / 2)}
-                           else if arrangement == ArrangementKind::Wide {
-                            cmp::min(cmp::max(px_size.height / 3 as u32, recommended_panel_height), px_size.height / 2)}
-                           else {px_size.height / 2}
-                           };
+                // The scale setting is a percentage of the available screen height.
+                // 100 % means the panel takes up the full available screen height,
+                // 50 % means half the available screen height, and so on.
+                //
+                // The percentage is of the full output height.  Ideally it would be relative
+                // to the available area excluding the taskbar (shell panel) on the primary
+                // display, so that 100 % never covers the taskbar, but Wayland does not
+                // provide a standard way to query the taskbar height or the primary output.
+                // The compositor's exclusive-zone handling (the keyboard requests an exclusive
+                // zone anchored at the bottom) is what keeps the keyboard from overlapping
+                // other full-screen layers in practice.
+                let available_height = px_size.height as f64;
+                let scale_pct = if screen_width < screen_height {
+                    scale_setting_vertical
+                } else {
+                    scale_setting_horizontal
+                };
 
                 (
                     PixelSize {
@@ -440,26 +412,16 @@ Outcome:
                         } else {
                             output.scale as f64
                         },
-                        // Set the height of the panel for the layout.
-                        // Use ceil() to round up fractional pixel heights,
-                        // ensuring consistent physical size at fractional scaling (e.g. 125%, 150%, 175%).
-                        // The panel height is scaled by the scale setting, capped at 80% of screen height.
-                        pixels: if screen_width < screen_height {
-                                 (panel_height as f64 * scale_setting_vertical)
-                                    .min(px_size.height as f64 * 0.8 * scale_setting_vertical)
-                                    .ceil() as u32
-                                }
-                                else {
-                                 (panel_height as f64 * scale_setting_horizontal)
-                                    .min(px_size.height as f64 * 0.8 * scale_setting_horizontal)
-                                    .ceil() as u32
-                                },
+                        // Set the height of the panel for the layout as a percentage
+                        // of the available screen height.  Use ceil() to round up fractional
+                        // pixel heights, ensuring consistent physical size at fractional scaling.
+                        // Cap at the available height so 100 % never exceeds the screen.
+                        pixels: panel_height_from_percentage(available_height, scale_pct),
                     },
                     arrangement,
                 )
             })
     }
-    
     /// Returns layout name, overlay name
     fn get_layout_names(&self) -> (String, Option<String>) {
         (
@@ -762,410 +724,86 @@ pub mod test {
     }
 
 // scaling-tests
-    // TODO: Combine `scaling_test_base` and `scaling_test_wide` into a single function.
-    fn scaling_test_base(pixel_width: i32, pixel_height: i32, physical_width: i32, physical_height: i32, scale: f64, expected_pixel_height: u32) {
-        use crate::outputs::{Mode, Geometry, c, Size};
-
-        // TODO: Test with different settings for the scaling; at least the default (1.0), and another value.
-        // Currently, this uses the value set on the system.
-        // One can use the environment-variable `GSETTINGS_BACKEND=memory` to use the default-settings.
-        let gsettings = Settings::new("sm.puri.Wheekboard");
-        let scale_setting_horizontal = gsettings.double("scale-in-horizontal-screen-orientation");
-        let scale_setting_vertical = gsettings.double("scale-in-vertical-screen-orientation");
-
-        let (log_message_about_scaling, value_of_scaling_setting_for_log) =
-              if scale_setting_vertical != 1.0 && pixel_width < pixel_height {
-                 (" Current scaling-multiplier in vertical orientation: ", scale_setting_vertical.to_string())}
-         else if scale_setting_horizontal != 1.0 {
-                 (" Current scaling-multiplier in horizontal orientation: ", scale_setting_horizontal.to_string())}
-         else {("", "".to_string())};
-
+    /// Test that the panel height is the requested percentage of the
+    /// available screen height.
+    ///
+    /// The scale setting is a percentage of screen height:
+    ///   100 % -> full available height
+    ///    50 % -> half the available height
+    ///   0 %   -> zero height
+    ///
+    /// Values above 100 % are clamped to the available height, so the panel
+    /// never exceeds the screen.
+    /// Test the panel-height percentage computation directly, without
+    /// involving GSettings (so these tests are safe to run in parallel).
+    fn panel_height_percentage_test(available_height: f64, scale_pct: f64, expected_pixels: u32) {
         assert_eq!(
-            Application::get_preferred_height_and_arrangement(&OutputState {
-                current_mode: Some(Mode {
-                    width: pixel_width,
-                    height: pixel_height,
-                }),
-                geometry: Some(Geometry{
-                    transform: c::Transform::Normal,
-                    phys_size: Size {
-                        width: Some(Millimeter(physical_width)),
-                        height: Some(Millimeter(physical_height)),
-                    },
-                }),
-                scale: scale.ceil() as i32,
-                fractional_scale: scale,
-            }),
-            Some((
-                PixelSize {
-                    factor: scale,
-                    pixels: if pixel_width < pixel_height {
-                             (f64::min(expected_pixel_height as f64 * scale_setting_vertical,
-                                               pixel_height as f64 * (2.0 / 3.0))).ceil() as u32
-                                               }
-                          else {
-                             (f64::min(expected_pixel_height as f64 * scale_setting_horizontal,
-                                               pixel_height as f64 * (2.0 / 3.0))).ceil() as u32
-                                               },
-                },
-                ArrangementKind::Base,
-            )), "Height of the panel is different.{}{}", log_message_about_scaling, value_of_scaling_setting_for_log
+            panel_height_from_percentage(available_height, scale_pct),
+            expected_pixels,
+            "panel height percentage computation is different.",
         );
     }
 
-    fn scaling_test_wide(pixel_width: i32, pixel_height: i32, physical_width: i32, physical_height: i32, scale: f64, expected_pixel_height: u32) {
+    #[test]
+    fn panel_height_100_percent_is_full_height() {
+        panel_height_percentage_test(2400.0, 100.0, 2400);
+    }
+
+    #[test]
+    fn panel_height_50_percent_is_half_height() {
+        panel_height_percentage_test(2400.0, 50.0, 1200);
+    }
+
+    #[test]
+    fn panel_height_25_percent_is_quarter_height() {
+        panel_height_percentage_test(2400.0, 25.0, 600);
+    }
+
+    #[test]
+    fn panel_height_0_percent_is_zero_height() {
+        panel_height_percentage_test(2400.0, 0.0, 0);
+    }
+
+    #[test]
+    fn panel_height_above_100_percent_is_clamped_to_full_height() {
+        panel_height_percentage_test(2400.0, 150.0, 2400);
+    }
+
+    #[test]
+    fn panel_height_rounds_up_fractional_pixels() {
+        panel_height_percentage_test(1000.0, 33.0, 330);
+        panel_height_percentage_test(1000.0, 33.3, 333);
+    }
+
+    /// End-to-end check: with the default scale setting the panel
+    /// takes up the expected portion of screen height.
+    /// Landscape (horizontal) default is 40%, portrait (vertical) default is 30%.
+    #[test]
+    fn default_scale_is_expected_height() {
         use crate::outputs::{Mode, Geometry, c, Size};
 
-        // TODO: Test with different settings for the scaling; at least the default (1.0), and another value.
-        // Currently, this uses the value set on the system.
-        // One can use the environment-variable `GSETTINGS_BACKEND=memory` to use the default-settings.
-        let gsettings = Settings::new("sm.puri.Wheekboard");
-        let scale_setting_horizontal = gsettings.double("scale-in-horizontal-screen-orientation");
-        let scale_setting_vertical = gsettings.double("scale-in-vertical-screen-orientation");
-
-        let (log_message_about_scaling, value_of_scaling_setting_for_log) =
-              if scale_setting_vertical != 1.0 && pixel_width < pixel_height {
-                 (" Current scaling-multiplier in vertical orientation: ", scale_setting_vertical.to_string())}
-         else if scale_setting_horizontal != 1.0 {
-                 (" Current scaling-multiplier in horizontal orientation: ", scale_setting_horizontal.to_string())}
-         else {("", "".to_string())};
+        let output = OutputState {
+            current_mode: Some(Mode { width: 1080, height: 2400 }),
+            geometry: Some(Geometry {
+                transform: c::Transform::Normal,
+                phys_size: Size {
+                    width: Some(Millimeter(1080)),
+                    height: Some(Millimeter(2400)),
+                },
+            }),
+            scale: 1,
+            fractional_scale: 0.0,
+        };
 
         assert_eq!(
-            Application::get_preferred_height_and_arrangement(&OutputState {
-                current_mode: Some(Mode {
-                    width: pixel_width,
-                    height: pixel_height,
-                }),
-                geometry: Some(Geometry{
-                    transform: c::Transform::Normal,
-                    phys_size: Size {
-                        width: Some(Millimeter(physical_width)),
-                        height: Some(Millimeter(physical_height)),
-                    },
-                }),
-                scale: scale.ceil() as i32,
-                fractional_scale: scale,
-            }),
+            Application::get_preferred_height_and_arrangement(&output),
             Some((
                 PixelSize {
-                    factor: scale,
-                    pixels: if pixel_width < pixel_height {
-                             (f64::min(expected_pixel_height as f64 * scale_setting_vertical,
-                                               pixel_height as f64 * (2.0 / 3.0))).ceil() as u32
-                                               }
-                          else {
-                             (f64::min(expected_pixel_height as f64 * scale_setting_horizontal,
-                                               pixel_height as f64 * (2.0 / 3.0))).ceil() as u32
-                                               },
+                    factor: 1.0,
+                    pixels: 720, // 2400 * 30 / 100 = 720 (portrait uses vertical scale 30%)
                 },
                 ArrangementKind::Wide,
-            )), "Height of the panel is different.{}{}", log_message_about_scaling, value_of_scaling_setting_for_log
+            )),
         );
     }
-
-    // TODO: Many of the values for expected_pixel_height and ArrangementKind for the devices in this list
-    // are not optimal (or close to that) yet.
-    // When the scaling-behaviour will be improved, those tests should be adjusted to check for
-    // more appropriate values.
-
-// Smartphones
-
-  // 4:3
-    #[test]
-    fn size_optimus_vu() {scaling_test_base(768, 1024, 76, 102, 2.0, 448)}
-    #[test]
-    fn size_optimus_vu_horizontal() {scaling_test_wide(1024, 768, 102, 76, 2.0, 320)}
-
-  // 5:3
-
-    #[test]
-    fn size_n900() {scaling_test_base(480, 800, 46, 76, 1.0, 280)}
-    #[test]
-    fn size_n900_horizontal() {scaling_test_wide(800, 480, 76, 46, 1.0, 240)}
-
-    #[test]
-    fn size_galaxy_xcover_2() {scaling_test_base(480, 800, 52, 87, 1.0, 280)}
-    #[test]
-    fn size_galaxy_xcover_2_horizontal() {scaling_test_wide(800, 480, 87, 52, 1.0, 240)}
-
-  // 16:9
-
-    #[test]
-    fn size_galaxy_s4_mini() {scaling_test_base(540, 960, 53, 95, 1.0, 315)}
-    #[test]
-    fn size_galaxy_s4_mini_horizontal() {scaling_test_wide(960, 540, 95, 53, 1.0, 270)}
-
-    #[test]
-    fn size_xperia_xz1_compact() {scaling_test_base(720, 1280, 57, 102, 2.0, 420)}
-    #[test]
-    fn size_xperia_xz1_compact_horizontal() {scaling_test_wide(1280, 720, 102, 57, 2.0, 360)}
-
-    #[test]
-    fn size_fairphone_2() {scaling_test_base(1080, 1920, 62, 111, 3.0, 630)}
-    #[test]
-    fn size_fairphone_2_horizontal() {scaling_test_wide(1920, 1080, 111, 62, 3.0, 540)}
-
-    #[test]
-    fn size_xperia_xa2() {scaling_test_base(1080, 1920, 65, 115, 3.0, 630)}
-    #[test]
-    fn size_xperia_xa2_horizontal() {scaling_test_wide(1920, 1080, 115, 65, 3.0, 540)}
-
-    #[test]
-    fn size_galaxy_e7() {scaling_test_base(720, 1280, 69, 122, 2.0, 420)}
-    #[test]
-    fn size_galaxy_e7_horizontal() {scaling_test_wide(1280, 720, 122, 69, 2.0, 360)}
-
-    #[test]
-    fn size_mi_note_2() {scaling_test_base(1080, 1920, 71, 126, 3.0, 630)}
-    #[test]
-    fn size_mi_note_2_horizontal() {scaling_test_wide(1920, 1080, 126, 71, 3.0, 540)}
-
-  // 2:1
-    #[test]
-    fn size_librem_5() {scaling_test_base(720, 1440, 65, 130, 2.0, 420)}
-    #[test]
-    fn size_librem_5_horizontal() {scaling_test_wide(1440, 720, 130, 65, 2.0, 360)}
-
-    #[test]
-    fn size_librem_5_scale1() {scaling_test_base(720, 1440, 65, 130, 1.0, 420)}
-    #[test]
-    fn size_librem_5_scale1_horizontal() {scaling_test_wide(1440, 720, 130, 65, 1.0, 360)}
-
-    // Fractional scaling tests (125%, 150%, 175%)
-    // The panel height (pixels) should be scale * expected_panel_height,
-    // preserving fractional precision instead of truncating to integer.
-    // At 125% scale on Librem 5 (1200 physical px height, scale 1.25):
-    #[test]
-    fn size_librem_5_fractional_125() {scaling_test_base(720, 1440, 65, 130, 1.25, 420)}
-    #[test]
-    fn size_librem_5_fractional_150() {scaling_test_base(720, 1440, 65, 130, 1.5, 420)}
-    #[test]
-    fn size_librem_5_fractional_175() {scaling_test_base(720, 1440, 65, 130, 1.75, 420)}
-
-    #[test]
-    fn size_pinephone_pro() {scaling_test_base(720, 1440, 68, 136, 2.0, 420)}
-    #[test]
-    fn size_pinephone_pro_horizontal() {scaling_test_wide(1440, 720, 136, 68, 2.0, 360)}
-
-    #[test]
-    fn size_shift6mq() {scaling_test_base(1080, 2160, 68, 136, 3.0, 630)}
-    #[test]
-    fn size_shift6mq_horizontal() {scaling_test_wide(2160, 1080, 136, 68, 3.0, 540)}
-
-  // 18.7:9
-    #[test]
-    fn size_poco_f1() {scaling_test_base(1080, 2246, 68, 142, 3.0, 630)}
-    #[test]
-    fn size_poco_f1_horizontal() {scaling_test_wide(2246, 1080, 142, 68, 3.0, 540)}
-
-  // 19:9
-
-    #[test]
-    fn size_mi_a2_lite() {scaling_test_base(1080, 2280, 64, 134, 3.0, 630)}
-    #[test]
-    fn size_mi_a2_lite_horizontal() {scaling_test_wide(2280, 1080, 134, 64, 3.0, 540)}
-
-    #[test]
-    fn size_oneplus_6() {scaling_test_base(1080, 2280, 68, 144, 3.0, 630)}
-    #[test]
-    fn size_oneplus_6_horizontal() {scaling_test_wide(2280, 1080, 144, 68, 3.0, 540)}
-
-  // 19.5:9
-    #[test]
-    fn size_fairphone_4() {scaling_test_base(1080, 2340, 67, 145, 3.0, 630)}
-    #[test]
-    fn size_fairphone_4_horizontal() {scaling_test_wide(2340, 1080, 145, 67, 3.0, 540)}
-
-    #[test]
-    fn size_oneplus_6t() {scaling_test_base(1080, 2340, 68, 148, 3.0, 630)}
-    #[test]
-    fn size_oneplus_6t_horizontal() {scaling_test_wide(2340, 1080, 148, 68, 3.0, 540)}
-
-  // 20:9
-
-    #[test]
-    fn size_fairphone_5() {scaling_test_base(1224, 2720, 67, 150, 3.0, 714)}
-    #[test]
-    fn size_fairphone_5_horizontal() {scaling_test_wide(2720, 1224, 150, 67, 3.0, 612)}
-
-    #[test]
-    fn size_oneplus_8t() {scaling_test_base(1080, 2400, 70, 155, 3.0, 630)}
-    #[test]
-    fn size_oneplus_8t_horizontal() {scaling_test_wide(2400, 1080, 155, 70, 3.0, 540)}
-
-// Handheld gaming-devices
-
-  // 4:3
-    #[test]
-    fn size_nintendo_3ds_lower() {scaling_test_base(240, 320, 46, 61, 1.0, 140)}
-    #[test]
-    fn size_nintendo_3ds_lower_horizontal() {scaling_test_wide(320, 240, 61, 46, 1.0, 100)}
-
-  // 16:10
-    #[test]
-    fn size_steam_deck_lcd() {scaling_test_base(800, 1280, 94, 151, 1.0, 466)}
-    #[test]
-    fn size_steam_deck_lcd_horizontal() {scaling_test_wide(1280, 800, 151, 94, 1.0, 322)}
-
-    #[test]
-    fn size_steam_deck_oled() {scaling_test_base(800, 1280, 100, 159, 1.0, 466)}
-    #[test]
-    fn size_steam_deck_oled_horizontal() {scaling_test_wide(1280, 800, 159, 100, 1.0, 306)}
-
-    #[test]
-    fn size_legion_go() {scaling_test_wide(1600, 2560, 119, 190, 1.0, 500)}
-    #[test]
-    fn size_legion_go_horizontal() {scaling_test_wide(2560, 1600, 190, 119, 1.0, 533)}
-
-  // 5:3
-    #[test]
-    fn size_nintendo_3ds_upper() {scaling_test_base(240, 400, 46, 77, 1.0, 140)}
-    #[test]
-    fn size_nintendo_3ds_upper_horizontal() {scaling_test_wide(400, 240, 77, 46, 1.0, 120)}
-
-  // 16:9
-    #[test]
-    fn size_rog_ally() {scaling_test_base(1080, 1920, 87, 155, 1.0, 630)}
-    #[test]
-    fn size_rog_ally_horizontal() {scaling_test_wide(1920, 1080, 155, 87, 1.0, 470)}
-
-// Tablet-PCs
-
-  // 4:3
-    #[test]
-    fn size_galaxy_tab_a_8_0() {scaling_test_wide(768, 1024, 122, 163, 1.0, 240)}
-    #[test]
-    fn size_galaxy_tab_a_8_0_horizontal() {scaling_test_wide(1024, 768, 163, 122, 1.0, 256)}
-
-    #[test]
-    fn size_galaxy_tab_s2_9_7() {scaling_test_wide(1536, 2048, 148, 197, 2.0, 480)}
-    #[test]
-    fn size_galaxy_tab_s2_9_7_horizontal() {scaling_test_wide(2048, 1536, 197, 148, 2.0, 512)}
-
-  // 16:10
-    #[test]
-    fn size_galaxy_tab_3_8_0() {scaling_test_base(800, 1280, 108, 172, 1.0, 466)}
-    #[test]
-    fn size_galaxy_tab_3_8_0_horizontal() {scaling_test_wide(1280, 800, 172, 108, 1.0, 283)}
-
-    #[test]
-    fn size_pinetab2() {scaling_test_wide(800, 1280, 136, 218, 1.0, 250)}
-    #[test]
-    fn size_pinetab2_horizontal() {scaling_test_wide(1280, 800, 218, 136, 1.0, 266)}
-
-    #[test]
-    fn size_librem_11() {scaling_test_wide(1600, 2560, 155, 248, 1.0, 500)}
-    #[test]
-    fn size_librem_11_horizontal() {scaling_test_wide(2560, 1600, 248, 155, 1.0, 533)}
-
-  // 1.71:1
-    #[test]
-    fn size_galaxy_tab_2_7_0() {scaling_test_base(600, 1024, 90, 153, 1.0, 350)}
-    #[test]
-    fn size_galaxy_tab_2_7_0_horizontal() {scaling_test_wide(1024, 600, 153, 90, 1.0, 254)}
-
-// Notebook-PCs
-
-  // 16:10
-    #[test]
-    fn size_macbook_air_m1() {scaling_test_wide(1600, 2560, 179, 287, 2.0, 500)}
-    #[test]
-    fn size_macbook_air_m1_horizontal() {scaling_test_wide(2560, 1600, 287, 179, 2.0, 533)}
-
-  // 16:9
-    #[test]
-    fn size_notebook_pc_15() {scaling_test_wide(768, 1366, 194, 345, 1.0, 240)}
-    #[test]
-    fn size_notebook_pc_15_horizontal() {scaling_test_wide(1366, 768, 345, 194, 1.0, 256)}
-
-    #[test]
-    fn size_notebook_pc_15_1080() {scaling_test_wide(1080, 1920, 194, 345, 1.0, 337)}
-    #[test]
-    fn size_notebook_pc_15_1080_horizontal() {scaling_test_wide(1920, 1080, 345, 194, 1.0, 360)}
-
-    #[test]
-    fn size_notebook_pc_17() {scaling_test_wide(768, 1366, 215, 383, 1.0, 240)}
-    #[test]
-    fn size_notebook_pc_17_horizontal() {scaling_test_wide(1366, 768, 383, 215, 1.0, 256)}
-
-    #[test]
-    fn size_notebook_pc_17_1440() {scaling_test_wide(1080, 1920, 215, 383, 1.0, 337)}
-    #[test]
-    fn size_notebook_pc_17_1440_horizontal() {scaling_test_wide(1920, 1080, 383, 215, 1.0, 360)}
-
-// Monitors
-
-  // 5:4
-
-    #[test]
-    fn size_1280_1024_19_monitor() {scaling_test_wide(1024, 1280, 302, 377, 1.0, 320)}
-    #[test]
-    fn size_1280_1024_19_monitor_horizontal() {scaling_test_wide(1280, 1024, 377, 302, 1.0, 341)}
-
-  // 4:3
-    #[test]
-    fn size_crt_monitor() {scaling_test_wide(768, 1024, 229, 305, 1.0, 240)}
-    #[test]
-    fn size_crt_monitor_horizontal() {scaling_test_wide(1024, 768, 305, 229, 1.0, 256)}
-
-    #[test]
-    fn size_ntsc_monitor() {scaling_test_wide(480, 640, 305, 406, 1.0, 150)}
-    #[test]
-    fn size_ntsc_monitor_horizontal() {scaling_test_wide(640, 480, 406, 305, 1.0, 160)}
-
-    #[test]
-    fn size_pal_monitor() {scaling_test_wide(576, 768, 305, 406, 1.0, 180)}
-    #[test]
-    fn size_pal_monitor_horizontal() {scaling_test_wide(768, 576, 406, 305, 1.0, 192)}
-
-    #[test]
-    fn size_1600_1200_21_3_monitor() {scaling_test_wide(1200, 1600, 325, 433, 1.0, 375)}
-    #[test]
-    fn size_1600_1200_21_3_monitor_horizontal() {scaling_test_wide(1600, 1200, 433, 325, 1.0, 400)}
-
-  // 16:10
-
-    #[test]
-    fn size_1920_1200_22_5_monitor() {scaling_test_wide(1200, 1920, 303, 485, 1.0, 375)}
-    #[test]
-    fn size_1920_1200_22_5_monitor_horizontal() {scaling_test_wide(1920, 1200, 485, 303, 1.0, 400)}
-
-  // 16:9
-    #[test]
-    fn size_large_monitor() {scaling_test_wide(2160, 3840, 336, 598, 1.0, 675)}
-    #[test]
-    fn size_large_monitor_horizontal() {scaling_test_wide(3840, 2160, 598, 336, 1.0, 720)}
-
-    #[test]
-    fn size_very_large_monitor() {scaling_test_wide(2160, 3840, 473, 841, 1.0, 675)}
-    #[test]
-    fn size_very_large_monitor_horizontal() {scaling_test_wide(3840, 2160, 841, 473, 1.0, 720)}
-
-    #[test]
-    fn size_huge_monitor() {scaling_test_wide(2160, 3840, 598, 1063, 2.0, 675)}
-    #[test]
-    fn size_huge_monitor_horizontal() {scaling_test_wide(3840, 2160, 1063, 598, 2.0, 720)}
-
-    #[test]
-    fn size_uhd_2_monitor() {scaling_test_wide(4320, 7680, 685, 1218, 3.0, 1350)}
-    #[test]
-    fn size_uhd_2_monitor_horizontal() {scaling_test_wide(7680, 4320, 1218, 685, 3.0, 1440)}
-
-    #[test]
-    fn size_huge_uhd_2_monitor() {scaling_test_wide(4320, 7680, 1059, 1882, 4.0, 1350)}
-    #[test]
-    fn size_huge_uhd_2_monitor_horizontal() {scaling_test_wide(7680, 4320, 1882, 1059, 4.0, 1440)}
-
-  // 21.5:9
-    #[test]
-    fn size_very_wide_monitor() {scaling_test_wide(1440, 3440, 334, 797, 1.0, 450)}
-    #[test]
-    fn size_very_wide_monitor_horizontal() {scaling_test_wide(3440, 1440, 797, 334, 1.0, 480)}
-
-  // 32:9
-    #[test]
-    fn size_ultrawide_monitor() {scaling_test_wide(1440, 5120, 337, 1198, 1.0, 450)}
-    #[test]
-    fn size_ultrawide_monitor_horizontal() {scaling_test_wide(5120, 1440, 1198, 337, 1.0, 480)}
 }
-

@@ -124,8 +124,8 @@ Settings
 You can change the height of the panel for the keyboard with:
 
 ```sh
-$ gsettings set sm.puri.Squeekboard scale-in-horizontal-screen-orientation 1.0
-$ gsettings set sm.puri.Squeekboard scale-in-vertical-screen-orientation 1.0
+$ gsettings set sm.puri.Squeekboard scale-in-horizontal-screen-orientation 100
+$ gsettings set sm.puri.Squeekboard scale-in-vertical-screen-orientation 100
 ```
 and wether or not layouts will stretch to fit the panel with:
 

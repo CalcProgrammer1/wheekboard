@@ -2,28 +2,30 @@
   <schema id="sm.puri.Wheekboard"
           path="/sm.puri.Wheekboard/" >
     <key name='scale-in-horizontal-screen-orientation' type='d'>
-      <range min="0.50" max="2.00"/>
-      <default>1.00</default>
-      <summary>The multiplier for the height of the panel while the screen is in landscape-orientation</summary>
+      <range min="0" max="100"/>
+      <default>40</default>
+      <summary>The percentage of the screen height used by the panel while the screen is in landscape-orientation</summary>
       <description>
-        The height of the panel for the layout is multiplied by this value,
-        while the screen is in landscape-orientation.
+        The height of the panel for the layout is set to this percentage
+        of the available screen height, while the screen is in landscape-orientation.
+        100 % means the panel takes up the full available screen height,
+        50 % means half the screen height, and so on.
         Changing this is currently mostly useful for custom layouts,
         or to work around scaling-issues, because the layout-aspect-ratio is fixed.
-        There is an upper limit of 2/3 of the screen.
         For square screens, the setting for screens in landscape-orientation is used.
       </description>
     </key>
     <key name='scale-in-vertical-screen-orientation' type='d'>
-      <range min="0.50" max="2.00"/>
-      <default>1.00</default>
-      <summary>The multiplier for the height of the panel while the screen is in portrait-orientation</summary>
+      <range min="0" max="100"/>
+      <default>30</default>
+      <summary>The percentage of the screen height used by the panel while the screen is in portrait-orientation</summary>
       <description>
-        The height of the panel for the layout is multiplied by this value,
-        while the screen is in portrait-orientation.
+        The height of the panel for the layout is set to this percentage
+        of the available screen height, while the screen is in portrait-orientation.
+        100 % means the panel takes up the full available screen height,
+        50 % means half the screen height, and so on.
         Changing this is currently mostly useful for custom layouts,
         or to work around scaling-issues, because the layout-aspect-ratio is fixed.
-        There is an upper limit of 2/3 of the screen.
         For square screens, the setting for screens in landscape-orientation is used.
       </description>
     </key>

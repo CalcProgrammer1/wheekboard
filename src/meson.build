@@ -90,7 +90,7 @@ test(
     'rstest',
     cargo_script,
     args: ['test'] + cargo_build_flags,
-    env: ['SOURCE_DIR=' + meson.project_source_root()],
+    env: ['SOURCE_DIR=' + meson.project_source_root(), 'GSETTINGS_SCHEMA_DIR=' + meson.current_build_dir() + '/data'],
     # This is a whole Cargo-based test suite, let it run for a while
     timeout: 900,
     depends: [build_rstests],
