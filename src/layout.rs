@@ -822,7 +822,7 @@ impl LayoutData {
             if self.kind == ArrangementKind::Base { layout_stretching_limit = 5.0 }
             // The "Wide"-layout-shape is also used on monitors,
             // and thus should not stretch more than necessary.
-            else { layout_stretching_limit = 1.4 }
+            else { layout_stretching_limit = 5.0 }
         }
         else { layout_stretching_limit = 1.0 }
 
@@ -838,7 +838,11 @@ impl LayoutData {
                       }
                       else if h_scale / v_scale < 1.0 { h_scale }
                       else { v_scale };
-        let scale_y = if stretch_layout_to_fit_panel == true && h_scale / v_scale > 0.49 { v_scale }
+        // When stretching to fit the panel, always scale to the full available
+        // height so the layout never leaves vertical black bars.  `scale_x`
+        // above already fills the width whenever the stretch stays within the
+        // configured limit (which is always the case for a taller panel).
+        let scale_y = if stretch_layout_to_fit_panel == true { v_scale }
                       else { cmp::min(FloatOrd(h_scale), FloatOrd(v_scale)).0 };
         let outside_margins = c::Transformation {
             origin_x: (available.width - (scale_x * size.width)) / 2.0,
@@ -1725,8 +1729,23 @@ mod test {
             );
             assert_eq!(transformation.scale_x, 100.0,
                 "Layout-width changed when it was supposed to not change.");
-            assert_eq!(transformation.scale_y, 100.0,
-                "Layout-height changed when it was supposed to not change.");
+            // When stretching to fit the panel, the height now fills the panel
+            // instead of leaving vertical black bars.
+            assert_eq!(transformation.scale_y, 205.0,
+                "Layout-height did not fill the panel height.");
+
+            // Regression test: a panel that is much taller than the layout's
+            // aspect ratio (h_scale / v_scale <= 0.49) previously fell back to
+            // uniform width-fitting, leaving black bars above and below the
+            // keyboard.  When stretching to fit the panel, the layout must now
+            // fill the full panel height.
+            let transformation = layout.calculate_transformation(
+                Size { width: 100.0, height: 400.0 }
+            );
+            assert_eq!(transformation.scale_x, 100.0,
+                "Layout-width did not fit the panel width.");
+            assert_eq!(transformation.scale_y, 400.0,
+                "Layout-height did not fill the panel height, leaving black bars.");
         }
     }
 }
