@@ -2,6 +2,7 @@ image: debian:trixie
 
 variables:
   DEBIAN_FRONTEND: noninteractive
+  APPIMAGE_OUTPUT_DIR: "${CI_PROJECT_DIR}/artifacts"
 
 default:
   # Protect CI infra from rogue jobs
@@ -112,6 +113,63 @@ test_style:
   except:
     variables:
       - $PKG_ONLY == "1"
+
+# AppImage build jobs - run on Debian Trixie docker images
+# Jobs run on runners tagged with the appropriate architecture
+# Uses runner tags (trixie, amd64/arm64) to identify the target platform
+build_appimage_amd64:
+  stage: build
+  tags:
+    - linux
+    - amd64
+  image: debian:trixie
+  variables:
+    APPVERSION: "1.44.0-alpha0"
+  script:
+    - apt-get -y update
+    - apt-get -y install wget
+    - |
+      if [ ! -f appimagetool-x86_64.AppImage ]; then
+        wget -q "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage"
+        chmod +x appimagetool-x86_64.AppImage
+      fi
+    - ./build-appimage.sh --install-deps --debug
+  artifacts:
+    paths:
+      - "wheekboard-${APPVERSION}-x86_64.AppImage"
+      - "AppDir/"
+    expire_in: 1 week
+  only:
+    refs:
+      - main
+      - tags
+
+build_appimage_arm64:
+  stage: build
+  tags:
+    - linux
+    - arm64
+  image: debian:trixie
+  variables:
+    APPVERSION: "1.44.0-alpha0"
+  script:
+    - apt-get -y update
+    - apt-get -y install wget
+    - |
+      if [ ! -f appimagetool-aarch64.AppImage ]; then
+        wget -q "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-aarch64.AppImage"
+        chmod +x appimagetool-aarch64.AppImage
+      fi
+    - ./build-appimage.sh --install-deps --debug
+  artifacts:
+    paths:
+      - "wheekboard-${APPVERSION}-aarch64.AppImage"
+      - "AppDir/"
+    expire_in: 1 week
+  only:
+    refs:
+      - main
+      - tags
 
 pages:
   stage: deploy
