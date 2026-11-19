@@ -129,7 +129,7 @@ registry_handle_global (void *data,
             &wp_fractional_scale_manager_v1_interface, 1);
     } else if (!strcmp (interface, "wl_output")) {
         struct wl_output *output = wl_registry_bind (registry, name,
-            &wl_output_interface, 2);
+            &wl_output_interface, 4);
         squeek_outputs_register(wayland->outputs, output, name);
     } else if (!strcmp(interface, "wl_seat")) {
         wayland->seat = wl_registry_bind(registry, name,
@@ -368,18 +368,21 @@ main (int argc, char **argv)
     SqueekboardDebugFlags debug_flags = SQUEEKBOARD_DEBUG_FLAG_NONE;
     g_autoptr (GError) err = NULL;
     g_autoptr(GOptionContext) opt_context = NULL;
+    g_autoptr(GSettings) settings = NULL;
 
     static char *backend = NULL;
     static gboolean force_show = FALSE;
     static gdouble scale_in_horizontal = -1.0;
     static gdouble scale_in_vertical = -1.0;
     static gboolean fit_panel = FALSE;
+    static char *preferred_display = NULL;
     const GOptionEntry options [] = {
         { "backend", 'b', 0, G_OPTION_ARG_STRING, &backend, "input backend (wayland_v1, wayland_v2, uinput)", "BACKEND" },
         { "force-show", 'f', 0, G_OPTION_ARG_NONE, &force_show, "Force the keyboard to be visible", NULL },
         { "scale-horizontal", 'h', 0, G_OPTION_ARG_DOUBLE, &scale_in_horizontal, "Percentage of screen height for keyboard height in landscape orientation", "PERCENT" },
         { "scale-vertical", 'v', 0, G_OPTION_ARG_DOUBLE, &scale_in_vertical, "Percentage of screen height for keyboard height in portrait orientation", "PERCENT" },
         { "fit-panel", 'p', 0, G_OPTION_ARG_NONE, &fit_panel, "Set layout-shape-changes-to-fit-panel to true", NULL },
+        { "preferred-display", 0, 0, G_OPTION_ARG_STRING, &preferred_display, "Preferred display for the keyboard (name or index)", "DISPLAY" },
         { NULL, 0, 0, G_OPTION_ARG_NONE, NULL, NULL, NULL }
     };
     opt_context = g_option_context_new ("- A on screen keyboard");
@@ -395,24 +398,40 @@ main (int argc, char **argv)
         setenv ("SQUEEKBOARD_BACKEND", backend, 1);
     }
 
+    if (scale_in_horizontal >= 0.0 || scale_in_vertical >= 0.0 ||
+        fit_panel || preferred_display) {
+        settings = g_settings_new ("sm.puri.Wheekboard");
+    }
+
     // Set scale from command line if provided, to override GSettings.
     // The values are percentages of the screen height, clamped to [0, 100].
     if (scale_in_horizontal >= 0.0) {
         if (scale_in_horizontal > 100.0)
             scale_in_horizontal = 100.0;
-        g_autoptr(GSettings) settings = g_settings_new ("sm.puri.Wheekboard");
-        g_settings_set_double (settings, "scale-in-horizontal-screen-orientation", scale_in_horizontal);
+        if (!g_settings_set_double (settings, "scale-in-horizontal-screen-orientation", scale_in_horizontal)) {
+            g_warning ("Failed to set horizontal keyboard scale to %.2f%%", scale_in_horizontal);
+            return 1;
+        }
     }
     if (scale_in_vertical >= 0.0) {
         if (scale_in_vertical > 100.0)
             scale_in_vertical = 100.0;
-        g_autoptr(GSettings) settings = g_settings_new ("sm.puri.Wheekboard");
-        g_settings_set_double (settings, "scale-in-vertical-screen-orientation", scale_in_vertical);
+        if (!g_settings_set_double (settings, "scale-in-vertical-screen-orientation", scale_in_vertical)) {
+            g_warning ("Failed to set vertical keyboard scale to %.2f%%", scale_in_vertical);
+            return 1;
+        }
     }
     // Set layout-stretching from command line if provided
     if (fit_panel) {
-        g_autoptr(GSettings) settings = g_settings_new ("sm.puri.Wheekboard");
         g_settings_set_boolean (settings, "layout-shape-changes-to-fit-panel", TRUE);
+    }
+    // Set preferred display from command line if provided
+    if (preferred_display) {
+        g_settings_set_string (settings, "preferred-display", preferred_display);
+        g_free (preferred_display);
+    }
+    if (settings) {
+        g_settings_sync ();
     }
 
     textdomain (GETTEXT_PACKAGE);

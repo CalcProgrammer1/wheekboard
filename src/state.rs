@@ -11,6 +11,7 @@ use crate::event_loop;
 use crate::event_loop::ActorState;
 use crate::imservice_v1::{ ContentHint, ContentPurpose };
 use crate::layout::ArrangementKind;
+use crate::logging;
 use crate::main;
 use crate::main::Commands;
 use crate::outputs;
@@ -283,7 +284,9 @@ impl Application {
                 match change {
                     outputs::ChangeType::Altered(state) => {
                         app.outputs.insert(output, state);
-                        app.preferred_output = app.preferred_output.or(Some(output));
+                        if app.preferred_output.is_none() {
+                            app.preferred_output = Some(output);
+                        }
                     },
                     outputs::ChangeType::Removed => {
                         app.outputs.remove(&output);
@@ -404,7 +407,6 @@ Outcome:
                 } else {
                     scale_setting_horizontal
                 };
-
                 (
                     PixelSize {
                         factor: if output.fractional_scale > 0.0 {
@@ -435,6 +437,30 @@ Outcome:
             },
         )
     }
+
+    fn resolve_preferred_output(&self) -> Option<OutputId> {
+        let gsettings = Settings::new("sm.puri.Wheekboard");
+        let preferred_display = gsettings.string("preferred-display");
+
+        if preferred_display.is_empty() {
+            return self.preferred_output;
+        }
+
+        for (output_id, output_state) in self.outputs.iter() {
+            if output_state.name.as_deref() == Some(preferred_display.as_str()) {
+                return Some(*output_id);
+            }
+        }
+
+        if let Ok(index) = preferred_display.parse::<usize>() {
+            let outputs_list: Vec<_> = self.outputs.iter().collect();
+            if index < outputs_list.len() {
+                return Some(*outputs_list[index].0);
+            }
+        }
+
+        self.preferred_output
+    }
 }
 
 impl ActorState for Application {
@@ -447,15 +473,25 @@ impl ActorState for Application {
     
     fn get_outcome(&self, now: Instant) -> Outcome {
         // FIXME: include physical keyboard presence
+        let effective_preferred_output = self.resolve_preferred_output();
         Outcome {
-            panel: match self.preferred_output {
+            panel: match effective_preferred_output {
                 None => animation::Outcome::Hidden,
                 Some(output) => {
-                    let (height, arrangement) = Self::get_preferred_height_and_arrangement(self.outputs.get(&output).unwrap())
-                        .unwrap_or((
-                            PixelSize{pixels: 0, factor: 1.0},
-                            ArrangementKind::Base,
-                        ));
+                    let (height, arrangement) = match self.outputs.get(&output) {
+                        Some(output_state) => Self::get_preferred_height_and_arrangement(output_state)
+                            .unwrap_or((
+                                PixelSize{pixels: 0, factor: 1.0},
+                                ArrangementKind::Base,
+                            )),
+                        None => {
+                            // Output not found (maybe removed), fall back
+                            (
+                                PixelSize{pixels: 0, factor: 1.0},
+                                ArrangementKind::Base,
+                            )
+                        }
+                    };
                     let (layout_name, overlay) = self.get_layout_names();
         
                     // TODO: Instead of setting size to 0 when the output is invalid,
@@ -539,6 +575,8 @@ pub mod test {
                 geometry: None,
                 scale: 1,
                 fractional_scale: 0.0,
+                name: None,
+                description: None,
             },
         );
         Application {
@@ -793,6 +831,8 @@ pub mod test {
             }),
             scale: 1,
             fractional_scale: 0.0,
+            name: None,
+            description: None,
         };
 
         assert_eq!(

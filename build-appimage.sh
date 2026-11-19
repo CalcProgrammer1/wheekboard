@@ -344,7 +344,7 @@ export GSETTINGS_SCHEMA_DIR="$APPDIR/usr/share/glib-2.0/schemas${GSETTINGS_SCHEM
 export XDG_DATA_DIRS="$APPDIR/usr/share${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
 
 # Avoid dconf issues on host systems
-export G_SETTINGS_BACKEND=memory
+export GSETTINGS_BACKEND=memory
 
 if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "${XDG_RUNTIME_DIR}" ] && [ -w "${XDG_RUNTIME_DIR}" ]; then
     CACHE_DIR="${XDG_RUNTIME_DIR}"

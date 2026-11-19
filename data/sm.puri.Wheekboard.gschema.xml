@@ -38,6 +38,17 @@
         It can be useful to deactivate this while designing layouts.
       </description>
     </key>
+    <key name='preferred-display' type='s'>
+      <default>''</default>
+      <summary>The preferred display for the keyboard</summary>
+      <description>
+        The name of the display (monitor) on which the keyboard should be shown.
+        This can be set to a display name (e.g., 'DP-1', 'HDMI-A-0') or a numerical index
+        (e.g., '0', '1'). If the specified display is not found, the keyboard falls back
+        to the default behavior (current focused display or the first available display).
+        An empty string means no preference, using the default behavior.
+      </description>
+    </key>
   </schema>
 </schemalist>
 
