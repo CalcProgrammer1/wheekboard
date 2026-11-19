@@ -1,6 +1,5 @@
 #include "eekboard/eekboard-context-service.h"
 #include "wayland.h"
-#include "fullscreen_hint.h"
 #include "panel.h"
 
 #include <gdk/gdkwayland.h>
@@ -13,7 +12,6 @@ panel_manager_hide(struct panel_manager *self)
     if (self->window) {
         gtk_widget_hide (GTK_WIDGET (self->window));
     }
-    fullscreen_hint_hide();
 }
 
 static void
@@ -22,7 +20,6 @@ on_destroy (struct panel_manager *self, GtkWidget *widget)
     // Called when the window is destroyed
     // Clear the window pointer to prevent dangling pointer access
     self->window = NULL;
-    fullscreen_hint_hide();
 }
 
 
@@ -246,8 +243,6 @@ panel_manager_request_widget (struct panel_manager *self, struct wl_output *outp
     // The layer surface only exposes its wl_surface after it is realized.
     // Install fractional scaling now; its event will request the corrected size.
     setup_fractional_scale(self);
-
-    fullscreen_hint_show();
 }
 
 struct panel_manager panel_manager_new(EekboardContextService *state, struct submission *submission, struct squeek_state_manager *state_manager, struct squeek_popover *popover)
