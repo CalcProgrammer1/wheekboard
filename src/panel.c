@@ -6,7 +6,7 @@
 #include <gdk/gdkwayland.h>
 
 // Called from rust
-/// Destroys the widget
+/// Hides the panel widget
 void
 panel_manager_hide(struct panel_manager *self)
 {
@@ -19,8 +19,10 @@ panel_manager_hide(struct panel_manager *self)
 static void
 on_destroy (struct panel_manager *self, GtkWidget *widget)
 {
-    g_assert (widget == GTK_WIDGET(self->window));
-    panel_manager_hide(self);
+    // Called when the window is destroyed
+    // Clear the window pointer to prevent dangling pointer access
+    self->window = NULL;
+    fullscreen_hint_hide();
 }
 
 
@@ -81,9 +83,8 @@ setup_fractional_scale(struct panel_manager *self)
     if (!surface) {
         return;
     }
-
     if (self->fractional_scale) {
-        wp_fractional_scale_v1_destroy(self->fractional_scale);
+        return;
     }
 
     self->fractional_scale = wp_fractional_scale_manager_v1_get_fractional_scale(
@@ -96,9 +97,18 @@ setup_fractional_scale(struct panel_manager *self)
             &fractional_scale_listener,
             self
         );
-        /* Flush so the compositor can send us the initial preferred_scale */
+        /* Commit the surface to request configuration from compositor */
         wl_surface_commit(surface);
+        
+        /* Flush to send the commit to the compositor */
         wl_display_flush(
+            gdk_wayland_display_get_wl_display(gdk_display_get_default())
+        );
+        
+        /* Roundtrip to wait for all pending events including preferred_scale.
+         * This ensures the compositor has sent us the scale before we proceed.
+         */
+        wl_display_roundtrip(
             gdk_wayland_display_get_wl_display(gdk_display_get_default())
         );
     }
@@ -162,22 +172,82 @@ panel_manager_request_widget (struct panel_manager *self, struct wl_output *outp
         gtk_window_set_title (GTK_WINDOW(self->window), "Squeekboard");
         gtk_window_set_icon_name (GTK_WINDOW(self->window), "squeekboard");
         gtk_window_set_keep_above (GTK_WINDOW(self->window), TRUE);
+    } else if (self->current_output != output) {
+        // The output has changed - we need to recreate the window on the new output
+        // NOTE: We cannot change the output of an existing layer surface in the Wayland protocol.
+        // The surface is bound to its wl-output for its lifetime.
+        // So we must destroy and recreate the window.
+
+        if (self->fractional_scale) {
+            wp_fractional_scale_v1_destroy(self->fractional_scale);
+            self->fractional_scale = NULL;
+        }
+        
+        // Destroy the widget first if it exists
+        if (self->widget) {
+            gtk_widget_destroy(GTK_WIDGET(self->widget));
+            self->widget = NULL;
+        }
+        
+        // Hide the window
+        if (self->window) {
+            gtk_widget_hide(GTK_WIDGET(self->window));
+        }
+        
+        // Destroy the window - this will trigger the "destroy" signal
+        // which calls on_destroy, which sets self->window = NULL
+        if (self->window) {
+            gtk_widget_destroy(GTK_WIDGET(self->window));
+        }
+        
+        // At this point, on_destroy has been called and self->window should be NULL
+        // Verify that the window was properly destroyed
+        if (self->window) {
+            // If window still exists, force clear it
+            gtk_widget_destroy(GTK_WIDGET(self->window));
+        }
+        
+        // Create new window with the correct output
+        self->window = g_object_new (
+            PHOSH_TYPE_LAYER_SURFACE,
+            "layer-shell", squeek_wayland->layer_shell,
+            "wl-output", output,
+            "height", height,
+            "anchor", ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM
+            | ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT
+            | ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT,
+            "layer", ZWLR_LAYER_SHELL_V1_LAYER_TOP,
+            "kbd-interactivity", FALSE,
+            "exclusive-zone", height,
+            "namespace", "osk",
+            NULL
+        );
+        g_object_connect (self->window,
+            "swapped-signal::destroy", G_CALLBACK(on_destroy), self,
+            "swapped-signal::configured", G_CALLBACK(on_surface_configure), mgr,
+            NULL);
+        gtk_widget_set_can_focus (GTK_WIDGET(self->window), FALSE);
+        g_object_set (G_OBJECT(self->window), "accept_focus", FALSE, NULL);
+        gtk_window_set_title (GTK_WINDOW(self->window), "Squeekboard");
+        gtk_window_set_icon_name (GTK_WINDOW(self->window), "squeekboard");
+        gtk_window_set_keep_above (GTK_WINDOW(self->window), TRUE);
     } else {
         panel_manager_resize(self, height);
     }
+
+    panel_manager_set_output(self, output);
 
     if (!self->widget) {
         make_widget(self);
     }
 
-    panel_manager_set_output(self, output);
-
     gtk_widget_show (GTK_WIDGET(self->window));
 
-    fullscreen_hint_show();
-
-    /* Set up fractional scaling after the surface is realized */
+    // The layer surface only exposes its wl_surface after it is realized.
+    // Install fractional scaling now; its event will request the corrected size.
     setup_fractional_scale(self);
+
+    fullscreen_hint_show();
 }
 
 struct panel_manager panel_manager_new(EekboardContextService *state, struct submission *submission, struct squeek_state_manager *state_manager, struct squeek_popover *popover)

@@ -121,26 +121,43 @@ It's strongly recommended to support:
 Settings
 --------
 
-You can change the height of the panel for the keyboard with:
+You can set the height of the keyboard panel as a percentage of the screen height:
 
 ```sh
-$ gsettings set sm.puri.Squeekboard scale-in-horizontal-screen-orientation 100
-$ gsettings set sm.puri.Squeekboard scale-in-vertical-screen-orientation 100
+$ gsettings set sm.puri.Wheekboard scale-in-horizontal-screen-orientation 100
+$ gsettings set sm.puri.Wheekboard scale-in-vertical-screen-orientation 100
 ```
-and wether or not layouts will stretch to fit the panel with:
+and whether layouts will stretch to fit the panel with:
 
 ```sh
-$ gsettings set sm.puri.Squeekboard layout-shape-changes-to-fit-panel true
-$ gsettings set sm.puri.Squeekboard layout-shape-changes-to-fit-panel false
+$ gsettings set sm.puri.Wheekboard layout-shape-changes-to-fit-panel true
+$ gsettings set sm.puri.Wheekboard layout-shape-changes-to-fit-panel false
+```
+
+You can set a preferred display for the keyboard with:
+
+```sh
+$ gsettings set sm.puri.Wheekboard preferred-display "DP-1"
+```
+
+The `preferred-display` setting can be set to:
+- A display name (e.g., "DP-1", "HDMI-A-0")
+- A numerical index (e.g., "0", "1") referring to the position in the list of outputs
+
+If the specified display is not found, the keyboard falls back to the default behavior.
+To reset the setting to default (empty string), use:
+
+```sh
+$ gsettings reset sm.puri.Wheekboard preferred-display
 ```
 
 Note: If the keyboard is open when the settings are changed, the changes will not be visible until the keyboard is opened again, or the layout is changed.
 While using Phosh, you can long-click/long-tap the home-bar at the bottom, to open and close the keyboard.
 
-To reset the settings to the default, you can use:
+To reset all settings to default, you can use:
 
 ```sh
-$ gsettings reset-recursively sm.puri.Squeekboard
+$ gsettings reset-recursively sm.puri.Wheekboard
 ```
 
 Developing
