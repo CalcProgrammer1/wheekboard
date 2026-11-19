@@ -4,6 +4,7 @@
 
 /*! Managing Wayland outputs */
 
+use std::ffi::CStr;
 use std::ops;
 use std::vec::Vec;
 use crate::logging;
@@ -69,6 +70,16 @@ pub mod c {
             T, // data
             WlOutput,
             i32, // factor
+        ),
+        name: extern fn(
+            T, // data
+            WlOutput,
+            *const c_char, // name
+        ),
+        description: extern fn(
+            T, // data
+            WlOutput,
+            *const c_char, // description
         ),
     }
     
@@ -217,7 +228,7 @@ pub mod c {
                 output.current = output.pending.clone();
                 Some(Event {
                     output: OutputId(wl_output),
-                    change: ChangeType::Altered(output.current),
+                    change: ChangeType::Altered(output.current.clone()),
                 })
             },
             None => {
@@ -253,6 +264,51 @@ pub mod c {
         };
     }
 
+    extern fn outputs_handle_name(
+        outputs: COutputs,
+        wl_output: WlOutput,
+        name: *const c_char,
+    ) {
+        let name = unsafe { CStr::from_ptr(name) }
+            .to_str()
+            .map(|s| s.to_string())
+            .ok();
+
+        let outputs = outputs.clone_ref();
+        let mut collection = outputs.borrow_mut();
+        if let Some(output) = collection.find_output_mut(wl_output) {
+            output.pending.name = name.clone();
+        } else {
+            log_print!(
+                logging::Level::Warning,
+                "Got name on unknown output",
+            );
+        }
+    }
+
+    extern fn outputs_handle_description(
+        outputs: COutputs,
+        wl_output: WlOutput,
+        description: *const c_char,
+    ) {
+        let description = unsafe { CStr::from_ptr(description) }
+            .to_str()
+            .map(|s| s.to_string())
+            .ok();
+
+        let outputs = outputs.clone_ref();
+        let mut collection = outputs.borrow_mut();
+        if let Some(output) = collection.find_output_mut(wl_output) {
+            output.pending.description = description.clone();
+            // Note: We don't emit events here - the done callback will emit the final state
+        } else {
+            log_print!(
+                logging::Level::Warning,
+                "Got description on unknown output",
+            );
+        }
+    }
+
     // End callbacks
 
     /// Called from C when wp_fractional_scale_v1 sends preferred_scale.
@@ -266,7 +322,7 @@ pub mod c {
         match collection.find_output_mut(wl_output) {
             Some(output) => {
                 output.pending.fractional_scale = fractional_scale;
-                let state = output.pending;
+                let state = output.pending.clone();
                 collection.send_event(Event {
                     change: ChangeType::Altered(state),
                     output: OutputId(wl_output),
@@ -306,6 +362,8 @@ pub mod c {
                 mode: outputs_handle_mode,
                 done: outputs_handle_done,
                 scale: outputs_handle_scale,
+                name: outputs_handle_name,
+                description: outputs_handle_description,
             } as *const WlOutputListener<COutputs>,
             raw_collection,
         )};
@@ -370,7 +428,7 @@ pub struct Geometry {
     pub phys_size: Size<Option<Millimeter>>,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct OutputState {
     pub current_mode: Option<Mode>,
     pub geometry: Option<Geometry>,
@@ -378,6 +436,10 @@ pub struct OutputState {
     /// The fractional scale from wp_fractional_scale_v1.
     /// When 0.0, the integer `scale` field is used as fallback.
     pub fractional_scale: f64,
+    /// The name of the output (e.g., "DP-1", "HDMI-A-0")
+    pub name: Option<String>,
+    /// The description of the output (human-readable, may be empty)
+    pub description: Option<String>,
 }
 
 impl OutputState {
@@ -393,6 +455,8 @@ impl OutputState {
             geometry: None,
             scale: 1,
             fractional_scale: 0.0,
+            name: None,
+            description: None,
         }
     }
 
@@ -418,7 +482,7 @@ impl OutputState {
         }
     }
 
-    /// Return resolution adjusted for current transform
+    /// Return resolution adjusted to the current transform
     pub fn get_pixel_size(&self) -> Option<PixelSize> {
         match self {
             OutputState {
@@ -426,6 +490,7 @@ impl OutputState {
                 geometry: Some(Geometry { transform, .. } ),
                 scale: _,
                 fractional_scale: _,
+                ..
             } => Some(Self::transform_size(*width as u32, *height as u32, *transform)),
             OutputState {
                 current_mode: Some(Mode { width, height } ),
@@ -513,16 +578,54 @@ impl Outputs {
                 if o.output == wl_output { Some(o) } else { None }
             )
     }
+
+    /// Find an output by its name (e.g., "DP-1", "HDMI-A-0")
+    pub fn find_by_name(&self, name: &str) -> Option<(OutputId, u32)> {
+        self.outputs
+            .iter()
+            .find_map(|(o, global_id)| {
+                o.current.name.as_ref().and_then(|n| {
+                    if n == name {
+                        Some((OutputId(o.output), *global_id))
+                    } else {
+                        None
+                    }
+                })
+            })
+    }
+
+    /// Find an output by its global ID (numerical index)
+    pub fn find_by_global_id(&self, global_id: u32) -> Option<OutputId> {
+        self.outputs
+            .iter()
+            .find_map(|(o, id)| {
+                if *id == global_id {
+                    Some(OutputId(o.output))
+                } else {
+                    None
+                }
+            })
+    }
+
+    /// Get all outputs with their names and global IDs
+    pub fn list_outputs(&self) -> Vec<(OutputId, Option<String>, u32)> {
+        self.outputs
+            .iter()
+            .map(|(o, global_id)| {
+                (OutputId(o.output), o.current.name.clone(), *global_id)
+            })
+            .collect()
+    }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub enum ChangeType {
     /// Added or changed
     Altered(OutputState),
     Removed,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Event {
     pub output: OutputId,
     pub change: ChangeType,
