@@ -58,11 +58,13 @@ done
 # ============================================================================
 # Fedora enforces BTI on aarch64; without BTI annotations, bundled Debian
 # libraries crash with SIGSEGV at address 0x8 during library init.
-# Enable BTI unconditionally so the AppImage works on both Debian and Fedora.
+# Only enable BTI for aarch64 as it doesn't exist on amd64.
 # ============================================================================
-export CFLAGS="${CFLAGS:-} -mbranch-protection=bti"
-export CXXFLAGS="${CXXFLAGS:-} -mbranch-protection=bti"
-export RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+bti"
+if [ "${ARCH}" = "aarch64" ]; then
+    export CFLAGS="${CFLAGS:-} -mbranch-protection=bti"
+    export CXXFLAGS="${CXXFLAGS:-} -mbranch-protection=bti"
+    export RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+bti"
+fi
 
 # ---------------------------------------------------------------------------
 # Step 0: Install build dependencies (optional)
@@ -113,7 +115,7 @@ cd "${REPO_DIR}"
 # Step 1: Configure + build with Meson (release, no tests)
 # ---------------------------------------------------------------------------
 # Use debugoptimized for debug builds (includes -g symbols), release otherwise
-# BTI flags are set unconditionally above; this just controls debug info level
+# BTI flags are set conditionally above for aarch64; this just controls debug info level
 if [ "${DEBUG_BUILD}" -eq 1 ]; then
     BUILDTYPE="debugoptimized"
     # Ensure cargo includes debug info in Rust code
@@ -122,13 +124,7 @@ else
     BUILDTYPE="release"
 fi
 
-# Enable BTI (Branch Target Identification) for aarch64 Fedora compatibility
-# Fedora enforces BTI on aarch64; Debian libs built without BTI will crash
-export CFLAGS="${CFLAGS:-} -mbranch-protection=bti"
-export CXXFLAGS="${CXXFLAGS:-} -mbranch-protection=bti"
-export RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+bti"
-
-echo "==> Configuring Meson build (buildtype=${BUILDTYPE}, BTI=enabled)"
+echo "==> Configuring Meson build (buildtype=${BUILDTYPE})"
 rm -rf "${BUILD_DIR}"
 meson setup "${BUILD_DIR}" \
     -Dbuildtype="${BUILDTYPE}" \
