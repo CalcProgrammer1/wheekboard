@@ -88,6 +88,7 @@ if [ "${INSTALL_DEPS}" -eq 1 ]; then
         rustc \
         libbsd-dev \
         libfeedback-dev \
+        libfuse2 \
         libglib2.0-dev \
         libgtk-3-dev \
         libgnome-desktop-3-dev \
