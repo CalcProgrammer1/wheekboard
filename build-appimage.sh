@@ -80,6 +80,7 @@ if [ "${INSTALL_DEPS}" -eq 1 ]; then
         adwaita-icon-theme \
         build-essential \
         cargo \
+        gettext \
         hicolor-icon-theme \
         meson \
         ninja-build \
