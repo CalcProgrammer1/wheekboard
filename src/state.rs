@@ -82,6 +82,9 @@ pub enum Event {
     /// Use to animate state transitions.
     /// The value is the ideal arrival time.
     TimeoutReached(Instant),
+    /// Event triggered when gsettings values change.
+    /// Causes the keyboard layout to be refreshed with new settings.
+    SettingsChanged,
 }
 
 impl event_loop::Event for Event {
@@ -349,6 +352,23 @@ impl Application {
             Event::OverlayChanged(overlay_layout) => Self {
                 overlay_layout: Some(overlay_layout),
                 ..self
+            },
+
+            // Settings changed - this doesn't modify internal state directly,
+            // but the outcome calculation reads settings fresh each time,
+            // so this event will trigger a refresh of the layout dimensions.
+            Event::SettingsChanged => {
+                eprintln!("[wheekboard] SettingsChanged event received");
+                if self.debug_mode_enabled {
+                    let gsettings = Settings::new("sm.puri.Wheekboard");
+                    let h_scale = gsettings.double("scale-in-horizontal-screen-orientation");
+                    let v_scale = gsettings.double("scale-in-vertical-screen-orientation");
+                    let fit_panel = gsettings.boolean("layout-shape-changes-to-fit-panel");
+                    let display = gsettings.string("preferred-display");
+                    eprintln!("[wheekboard] Settings: h_scale={}, v_scale={}, fit_panel={}, display={:?}",
+                        h_scale, v_scale, fit_panel, display);
+                }
+                self
             },
         };
 

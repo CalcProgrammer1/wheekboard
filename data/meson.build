@@ -7,30 +7,24 @@ copy_schema = custom_target('copy-gschema-to-builddir',
   command: ['cp', '@INPUT@', '@OUTPUT@']
 )
 schemas = ['sm.puri.Wheekboard.gschema.xml']
-compile_schemas = custom_target('glib-compile-schemas',
+schemas_compiled = custom_target('schemas-compiled',
   build_by_default: true,
   output: 'gschemas.compiled',
-  install: false,
+  install: true,
+  install_dir: schemasdir,
   command: [find_program('glib-compile-schemas'),
     meson.current_build_dir()
   ],
   depends: [copy_schema]
 )
-install_data(
-  schemas,
-  install_dir: schemasdir
-)
+# Install the XML schema file for reference
+install_data(schemas, install_dir: schemasdir)
 
-compile_schemas = find_program('glib-compile-schemas', required: false)
-if compile_schemas.found()
-  test('Validate schema file', compile_schemas,
+compile_schemas_prog = find_program('glib-compile-schemas', required: false)
+if compile_schemas_prog.found()
+  test('Validate schema file', compile_schemas_prog,
        args: ['--strict', '--dry-run', meson.current_source_dir()])
 endif
-
-install_data(
-  schemas,
-  install_dir: 'share/glib-2.0/schemas'
-)
 
 squeekboard_resources = gnome.compile_resources(
    'squeekboard-resources',

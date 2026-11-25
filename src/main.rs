@@ -8,13 +8,16 @@ use crate::actors::external::debug;
 use crate::animation;
 use crate::data::loading;
 use crate::event_loop;
+use crate::event_loop::driver::Threaded;
 use crate::panel;
 use crate::state;
+use gio::Settings;
 use glib::{ControlFlow, MainContext, Priority, Receiver};
 
 
 mod c {
     use super::*;
+    use gio::prelude::SettingsExt;
     use std::ffi::CString;
     use std::os::raw::{c_char, c_void};
     use std::ptr;
@@ -105,18 +108,43 @@ mod c {
     
     // INITIALIZATION
 
-    /// Creates what's possible in Rust to eliminate as many FFI calls as possible,
-    /// because types aren't getting checked across their boundaries,
-    /// and that leads to suffering.
     #[no_mangle]
     pub extern "C"
     fn squeek_init() -> RsObjects {
+        eprintln!("[wheekboard] squeek_init() called");
         // Set up channels
         let (sender, receiver) = MainContext::channel(Priority::default());
         let now = Instant::now();
         let state_manager = driver::Threaded::new(sender, state::Application::new(now));
 
         debug::init(state_manager.clone());
+        eprintln!("[wheekboard] Debug module initialized");
+
+        // Check for debug mode via environment variable
+        // This enables debug printing for settings changes, etc.
+        if std::env::var("SQUEEKBOARD_DEBUG").is_ok() {
+            eprintln!("[wheekboard] Debug mode enabled via SQUEEKBOARD_DEBUG env var");
+            let _ = state_manager.send(state::Event::Debug(debug::Event::Enable));
+        }
+
+        // Connect to gsettings changes to detect when settings are modified
+        // This allows the keyboard to respond to gsettings set commands immediately
+        eprintln!("[wheekboard] About to create Settings object for sm.puri.Wheekboard");
+        
+        let settings_manager = state_manager.clone();
+        let settings = Settings::new("sm.puri.Wheekboard");
+        eprintln!("[wheekboard] Settings object created successfully");
+        let settings_sender = settings.connect_changed(None, move |_settings, _key| {
+            eprintln!("[wheekboard] gsettings changed signal received for key: {:?}", _key);
+            let _ = settings_manager.send(state::Event::SettingsChanged);
+        });
+        
+        // Keep settings alive - the signal handler needs it
+        // Leak both the Settings object and the SignalHandlerId to keep them alive
+        // This is necessary because the signal callback needs to outlive this function
+        let _leaked_settings = Box::leak(Box::new(settings));
+        let _leaked_handler = Box::leak(Box::new(settings_sender));
+        eprintln!("[wheekboard] Connected to gsettings changed signal for sm.puri.Wheekboard");
 
         let outputs = Outputs::new(state_manager.clone());
         let mut wayland = Box::new(Wayland::new(outputs));

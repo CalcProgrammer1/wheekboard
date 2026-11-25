@@ -19,13 +19,18 @@ APPDIR="${REPO_DIR}/AppDir"
 APPNAME="wheekboard"
 APP_VERSION="1.44.0-alpha0"
 ARCH="$(uname -m)"
+MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || gcc -dumpmachine)"
 APPIMAGE="${REPO_DIR}/${APPNAME}-${APP_VERSION}-${ARCH}.AppImage"
+TOOL_ARCH="${ARCH}"
+case "${ARCH}" in
+    armv7l|armv8l) TOOL_ARCH="armhf" ;;
+esac
 
 APPIMAGETOOL="${APPIMAGETOOL:-}"
 if [ -z "${APPIMAGETOOL}" ]; then
-    for cand in ./appimagetool-"${ARCH}".AppImage \
-                /usr/local/bin/appimagetool-"${ARCH}".AppImage \
-                ~/appimagetool-"${ARCH}".AppImage; do
+    for cand in ./appimagetool-"${TOOL_ARCH}".AppImage \
+                /usr/local/bin/appimagetool-"${TOOL_ARCH}".AppImage \
+                ~/appimagetool-"${TOOL_ARCH}".AppImage; do
         if [ -x "${cand}" ]; then APPIMAGETOOL="${cand}"; break; fi
     done
 fi
@@ -80,6 +85,7 @@ if [ "${INSTALL_DEPS}" -eq 1 ]; then
         adwaita-icon-theme \
         build-essential \
         cargo \
+        dconf-gsettings-backend \
         file \
         gettext \
         hicolor-icon-theme \
@@ -152,7 +158,7 @@ echo "==> Assembling AppDir at ${APPDIR}"
 rm -rf "${APPDIR}"
 mkdir -p \
     "${APPDIR}/usr/bin" \
-    "${APPDIR}/usr/lib/${ARCH}-linux-gnu" \
+    "${APPDIR}/usr/lib/${MULTIARCH}" \
     "${APPDIR}/usr/share/glib-2.0/schemas" \
     "${APPDIR}/usr/share/applications"
 
@@ -171,7 +177,7 @@ fi
 # Helper: Bundle shared library dependencies of an ELF binary or .so module
 bundle_deps() {
     local target="$1"
-    local dst_dir="${APPDIR}/usr/lib/${ARCH}-linux-gnu"
+    local dst_dir="${APPDIR}/usr/lib/${MULTIARCH}"
     local deps
     deps="$(ldd "${target}" 2>/dev/null | grep -o '/[^ ]*' | sort -u | grep -v 'ld-linux' | grep -v 'libc\.so\|libm\.so\|libdl\.so\|libpthread\.so\|librt\.so\|libresolv\.so\|libnss_.*\.so' || true)"
     while IFS= read -r lib; do
@@ -190,7 +196,7 @@ EOF
 echo "==> Bundling shared libraries"
 LD_LIB_PATH="$(ldd "${BINARY}" | grep -o '/[^ ]*' | sort -u | grep -v 'ld-linux' | grep -v 'libc\.so\|libm\.so\|libdl\.so\|libpthread\.so\|librt\.so\|libresolv\.so\|libnss_.*\.so')"
 bundle_deps "${BINARY}"
-echo "    Bundled $(find "${APPDIR}/usr/lib/${ARCH}-linux-gnu" -maxdepth 1 -type f | wc -l) libraries"
+echo "    Bundled $(find "${APPDIR}/usr/lib/${MULTIARCH}" -maxdepth 1 -type f | wc -l) libraries"
 
 # Compile and install the GSettings schema
 cp "${REPO_DIR}/data/sm.puri.Wheekboard.gschema.xml" \
@@ -202,7 +208,7 @@ glib-compile-schemas "${APPDIR}/usr/share/glib-2.0/schemas"
 echo "==> Bundling GTK runtime modules"
 
 GTK_MOD_DIR="$(pkg-config --variable=libdir gtk+-3.0)/gtk-3.0/3.0.0"
-GTK_MOD_DST="${APPDIR}/usr/lib/${ARCH}-linux-gnu/gtk-3.0/3.0.0"
+GTK_MOD_DST="${APPDIR}/usr/lib/${MULTIARCH}/gtk-3.0/3.0.0"
 REAL_APPDIR="$(realpath "${APPDIR}")"
 if [ -d "${GTK_MOD_DIR}" ]; then
     mkdir -p "${GTK_MOD_DST}"
@@ -212,14 +218,14 @@ if [ -d "${GTK_MOD_DIR}" ]; then
     done
     QUERY_IMMODULES="$(command -v gtk-query-immodules-3.0 || find /usr/lib -name gtk-query-immodules-3.0 2>/dev/null | head -n1)"
     if [ -n "${QUERY_IMMODULES}" ] && [ -x "${QUERY_IMMODULES}" ] && [ -d "${GTK_MOD_DST}/immodules" ]; then
-        LD_LIBRARY_PATH="${APPDIR}/usr/lib/${ARCH}-linux-gnu" \
+        LD_LIBRARY_PATH="${APPDIR}/usr/lib/${MULTIARCH}" \
             "${QUERY_IMMODULES}" "${GTK_MOD_DST}/immodules/"*.so > "${GTK_MOD_DST}/immodules.cache.in"
         sed -i "s|${REAL_APPDIR}|@APPDIR@|g; s|${APPDIR}|@APPDIR@|g" "${GTK_MOD_DST}/immodules.cache.in"
     fi
 fi
 
 PIXBUF_DIR="$(pkg-config --variable=libdir gdk-pixbuf-2.0)/gdk-pixbuf-2.0/2.10.0"
-PIXBUF_DST="${APPDIR}/usr/lib/${ARCH}-linux-gnu/gdk-pixbuf-2.0/2.10.0"
+PIXBUF_DST="${APPDIR}/usr/lib/${MULTIARCH}/gdk-pixbuf-2.0/2.10.0"
 QUERY_LOADERS="$(pkg-config --variable=gdk_pixbuf_query_loaders gdk-pixbuf-2.0)"
 
 if [ ! -d "${PIXBUF_DIR}/loaders" ]; then
@@ -238,7 +244,7 @@ if [ ! -x "${QUERY_LOADERS}" ]; then
     exit 1
 fi
 
-LD_LIBRARY_PATH="${APPDIR}/usr/lib/${ARCH}-linux-gnu" \
+LD_LIBRARY_PATH="${APPDIR}/usr/lib/${MULTIARCH}" \
 GDK_PIXBUF_MODULEDIR="${PIXBUF_DST}/loaders" \
     "${QUERY_LOADERS}" > "${PIXBUF_DST}/loaders.cache.in"
 
@@ -252,21 +258,30 @@ fi
 
 PANGO_DIR="$(pkg-config --variable=libdir pango)/pango/1.0"
 if [ -d "${PANGO_DIR}" ]; then
-    mkdir -p "${APPDIR}/usr/lib/${ARCH}-linux-gnu/pango/1.0"
-    cp -a "${PANGO_DIR}/"* "${APPDIR}/usr/lib/${ARCH}-linux-gnu/pango/1.0/"
+    mkdir -p "${APPDIR}/usr/lib/${MULTIARCH}/pango/1.0"
+    cp -a "${PANGO_DIR}/"* "${APPDIR}/usr/lib/${MULTIARCH}/pango/1.0/"
 fi
 
 GIO_DIR="$(pkg-config --variable=libdir gio-2.0)/gio/modules"
-GIO_DST="${APPDIR}/usr/lib/${ARCH}-linux-gnu/gio/modules"
+GIO_DST="${APPDIR}/usr/lib/${MULTIARCH}/gio/modules"
 if [ -d "${GIO_DIR}" ]; then
     mkdir -p "${GIO_DST}"
     cp -L "${GIO_DIR}/"*.so "${GIO_DST}/" 2>/dev/null || true
     for mod in "${GIO_DST}/"*.so; do
         [ -f "${mod}" ] && bundle_deps "${mod}"
     done
+    # Regenerate gio module cache for the AppImage
+    # The copied cache may have paths that don't exist inside the AppImage
+    if [ -n "$(ls "${GIO_DST}/"*.so 2>/dev/null)" ]; then
+        GIO_QUERY_MODULES="$(command -v gio-querymodules || find /usr -name gio-querymodules 2>/dev/null | head -n1)"
+        if [ -n "${GIO_QUERY_MODULES}" ] && [ -x "${GIO_QUERY_MODULES}" ]; then
+            LD_LIBRARY_PATH="${GIO_DST}:${LD_LIBRARY_PATH:-}" \
+                "${GIO_QUERY_MODULES}" "${GIO_DST}" > "${GIO_DST}/giomodule.cache"
+        fi
+    fi
 fi
 
-echo "    Total bundled libraries (including module deps): $(find "${APPDIR}/usr/lib/${ARCH}-linux-gnu" -maxdepth 1 -type f | wc -l)"
+echo "    Total bundled libraries (including module deps): $(find "${APPDIR}/usr/lib/${MULTIARCH}" -maxdepth 1 -type f | wc -l)"
 
 # Bundle themed icons so GTK finds fallback icons
 for DIR in actions devices places; do
@@ -331,7 +346,7 @@ cat > "${APPDIR}/AppRun" <<'APPRUN'
 # Resolves the AppDir location (works both as an unpacked AppDir and
 # as a mounted AppImage under /tmp/.mount_XXXX).
 APPDIR="$(cd "$(dirname "$0")" && pwd)"
-LIBDIR="$APPDIR/usr/lib/aarch64-linux-gnu"
+LIBDIR="$APPDIR/usr/lib/@MULTIARCH@"
 
 # Make the bundled GTK3/GLib/Wayland/etc. libraries take precedence.
 export LD_LIBRARY_PATH="$LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -342,8 +357,15 @@ export GSETTINGS_SCHEMA_DIR="$APPDIR/usr/share/glib-2.0/schemas${GSETTINGS_SCHEM
 # Make AppDir data (desktop files, icons) discoverable.
 export XDG_DATA_DIRS="$APPDIR/usr/share${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
 
-# Avoid dconf issues on host systems
-export GSETTINGS_BACKEND=memory
+# Use the host's dconf backend whenever a D-Bus session bus is available
+GIO_MOD_DIR="$LIBDIR/gio/modules"
+export GIO_MODULE_DIR="$GIO_MOD_DIR"
+
+if [ -f "$GIO_MOD_DIR/libdconfsettings.so" ] && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    export GSETTINGS_BACKEND=dconf
+else
+    export GSETTINGS_BACKEND=memory
+fi
 
 if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "${XDG_RUNTIME_DIR}" ] && [ -w "${XDG_RUNTIME_DIR}" ]; then
     CACHE_DIR="${XDG_RUNTIME_DIR}"
@@ -369,18 +391,10 @@ if [ -f "$PIXBUF_BASE/loaders.cache.in" ]; then
     export GDK_PIXBUF_MODULE_FILE="$RUNTIME_CACHE"
 fi
 
-if [ -d "$LIBDIR/gio/modules" ]; then
-    export GIO_MODULE_DIR="$LIBDIR/gio/modules"
-fi
-
 exec "$APPDIR/usr/bin/wheekboard" "$@"
 APPRUN
 chmod +x "${APPDIR}/AppRun"
-
-# Fix the arch path in AppRun if we're not on aarch64
-if [ "${ARCH}" != "aarch64" ]; then
-    sed -i "s|aarch64-linux-gnu|${ARCH}-linux-gnu|g" "${APPDIR}/AppRun"
-fi
+sed -i "s|@MULTIARCH@|${MULTIARCH}|g" "${APPDIR}/AppRun"
 
 # ---------------------------------------------------------------------------
 # Step 4: Write desktop files
@@ -429,7 +443,7 @@ echo "    AppDir runs OK"
 MISSING=0
 while IFS= read -r lib; do
     bname="$(basename "${lib}")"
-    if [ ! -f "${APPDIR}/usr/lib/${ARCH}-linux-gnu/${bname}" ]; then
+    if [ ! -f "${APPDIR}/usr/lib/${MULTIARCH}/${bname}" ]; then
         echo "MISSING bundled lib: ${bname}" >&2
         MISSING=1
     fi
@@ -442,7 +456,7 @@ else
     exit 1
 fi
 
-if [ ! -f "${APPDIR}/usr/lib/${ARCH}-linux-gnu/gdk-pixbuf-2.0/2.10.0/loaders.cache.in" ]; then
+if [ ! -f "${APPDIR}/usr/lib/${MULTIARCH}/gdk-pixbuf-2.0/2.10.0/loaders.cache.in" ]; then
     echo "ERROR: loaders.cache.in was not generated!" >&2
     exit 1
 fi
@@ -462,9 +476,9 @@ if [ -z "${APPIMAGETOOL}" ] || [ ! -x "${APPIMAGETOOL}" ]; then
     echo ""
     echo "==> appimagetool not found — skipping .AppImage creation"
     echo "    To build the single-file image, download appimagetool and set APPIMAGETOOL:"
-    echo "      wget https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-${ARCH}.AppImage"
-    echo "      chmod +x appimagetool-${ARCH}.AppImage"
-    echo "      APPIMAGETOOL=\$PWD/appimagetool-${ARCH}.AppImage $0"
+    echo "      wget https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-${TOOL_ARCH}.AppImage"
+    echo "      chmod +x appimagetool-${TOOL_ARCH}.AppImage"
+    echo "      APPIMAGETOOL=\$PWD/appimagetool-${TOOL_ARCH}.AppImage $0"
     echo ""
     echo "    The AppDir is fully functional: ${APPDIR}/AppRun"
     exit 0
