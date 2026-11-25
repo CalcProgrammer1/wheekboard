@@ -43,6 +43,7 @@ typedef enum _SqueekboardDebugFlags {
     SQUEEKBOARD_DEBUG_FLAG_NONE = 0,
     SQUEEKBOARD_DEBUG_FLAG_FORCE_SHOW    = 1 << 0,
     SQUEEKBOARD_DEBUG_FLAG_GTK_INSPECTOR = 1 << 1,
+    SQUEEKBOARD_DEBUG_FLAG_DEBUG         = 1 << 2,
 } SqueekboardDebugFlags;
 
 
@@ -344,6 +345,9 @@ static GDebugKey debug_keys[] =
         { .key = "gtk-inspector",
           .value = SQUEEKBOARD_DEBUG_FLAG_GTK_INSPECTOR,
         },
+        { .key = "debug",
+          .value = SQUEEKBOARD_DEBUG_FLAG_DEBUG,
+        },
 };
 
 
@@ -376,9 +380,11 @@ main (int argc, char **argv)
     static gdouble scale_in_vertical = -1.0;
     static gboolean fit_panel = FALSE;
     static char *preferred_display = NULL;
+    static gboolean debug_enabled = FALSE;
     const GOptionEntry options [] = {
         { "backend", 'b', 0, G_OPTION_ARG_STRING, &backend, "input backend (wayland_v1, wayland_v2, uinput)", "BACKEND" },
         { "force-show", 'f', 0, G_OPTION_ARG_NONE, &force_show, "Force the keyboard to be visible", NULL },
+        { "debug", 'd', 0, G_OPTION_ARG_NONE, &debug_enabled, "Enable debug output", NULL },
         { "scale-horizontal", 'h', 0, G_OPTION_ARG_DOUBLE, &scale_in_horizontal, "Percentage of screen height for keyboard height in landscape orientation", "PERCENT" },
         { "scale-vertical", 'v', 0, G_OPTION_ARG_DOUBLE, &scale_in_vertical, "Percentage of screen height for keyboard height in portrait orientation", "PERCENT" },
         { "fit-panel", 'p', 0, G_OPTION_ARG_NONE, &fit_panel, "Set layout-shape-changes-to-fit-panel to true", NULL },
@@ -446,6 +452,10 @@ main (int argc, char **argv)
     debug_flags = parse_debug_env ();
     if (force_show)
         debug_flags |= SQUEEKBOARD_DEBUG_FLAG_FORCE_SHOW;
+    if (debug_enabled) {
+        debug_flags |= SQUEEKBOARD_DEBUG_FLAG_DEBUG;
+        g_setenv ("SQUEEKBOARD_DEBUG", "1", TRUE);
+    }
     eek_init ();
 
     phosh_theme_init ();
