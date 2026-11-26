@@ -56,6 +56,7 @@ pub mod c {
         pub fn eek_input_method_key(im: InputMethod, serial: u32, time: u32, key: u32, state: u32);
         pub fn eek_input_method_keysym(im: InputMethod, serial: u32, time: u32, sym: u32, state: u32, modifiers: u32);
         pub fn eek_input_method_modifiers(im: InputMethod, serial: u32, depressed: u32, latched: u32, locked: u32, group: u32);
+        pub fn eek_input_method_grab_keyboard(im: InputMethod);
     }
     
     // The following defined in Rust. TODO: wrap naked pointers to Rust data inside RefCells to prevent multiple writers
@@ -72,6 +73,11 @@ pub mod c {
         imservice.im = context;
         unsafe {
             c::imservice_connect_context_listeners(context, imservice as *const IMService);
+        }
+        // Grab the keyboard so the compositor will send keyboard events
+        // to this input method context (needed for modifier keys and control keys in KWin)
+        unsafe {
+            c::eek_input_method_grab_keyboard(context);
         }
         imservice.preedit_string = String::new();
         imservice.pending = IMProtocolState {
