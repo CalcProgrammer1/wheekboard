@@ -89,6 +89,12 @@ eek_input_method_keysym(struct zwp_input_method_context_v1 *ctx, uint32_t serial
 }
 
 void
+eek_input_method_grab_keyboard(struct zwp_input_method_context_v1 *ctx)
+{
+    zwp_input_method_context_v1_grab_keyboard(ctx);
+}
+
+void
 eek_input_method_commit(struct zwp_input_method_context_v1 *ctx, uint32_t serial)
 {
     /* v1 has no separate commit; commit_string carries serial. No-op. */
