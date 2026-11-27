@@ -26,6 +26,7 @@ mod c {
 
     extern "C" {
         pub fn popover_open_settings_panel(panel: *const c_char);
+        pub fn squeek_quit();
     }
 }
 
@@ -389,6 +390,12 @@ pub fn show(
         unsafe { c::popover_open_settings_panel(s.as_ptr()) };
     });
     action_group.add_action(&settings_action);
+
+    let exit_action = gio::SimpleAction::new("exit", None);
+    exit_action.connect_activate(move |_, _| {
+        unsafe { c::squeek_quit() };
+    });
+    action_group.add_action(&exit_action);
 
     menu.insert_action_group("popup", Some(&action_group));
 
