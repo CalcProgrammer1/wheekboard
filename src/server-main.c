@@ -68,6 +68,8 @@ quit (void)
   g_main_loop_quit (loop);
 }
 
+static void unregister_client (void);
+
 // D-Bus
 
 static void
@@ -240,6 +242,17 @@ unregister_client (void)
 
     g_clear_object (&_client_proxy);
     g_clear_pointer (&_client_path, g_free);
+}
+
+void
+squeek_quit (void)
+{
+  if (_client_path != NULL && _proxy != NULL) {
+    unregister_client ();
+  } else if (_client_path != NULL) {
+    g_clear_pointer (&_client_path, g_free);
+  }
+  quit ();
 }
 
 static void client_proxy_signal (GDBusProxy  *proxy,

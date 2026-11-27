@@ -19,5 +19,11 @@
         <attribute name="action">settings</attribute>
       </item>
     </section>
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">Exit</attribute>
+        <attribute name="action">exit</attribute>
+      </item>
+    </section>
   </menu>
 </interface>
