@@ -530,15 +530,20 @@ impl ActorState for Application {
                         }
                     };
 
-                    match (self.physical_keyboard, self.visibility_override) {
-                        (_, visibility::State::ForcedHidden) => animation::Outcome::Hidden,
-                        (_, visibility::State::ForcedVisible) => visible,
-                        (Presence::Present, visibility::State::NotForced) => animation::Outcome::Hidden,
-                        (Presence::Missing, visibility::State::NotForced) => match self.im {
-                            InputMethod::Active(_) => visible,
-                            InputMethod::InactiveSince(since) => {
-                                if now < since + animation::HIDING_TIMEOUT { visible }
-                                else { animation::Outcome::Hidden }
+                    let manual_visibility = Settings::new("sm.puri.Wheekboard").string("visibility");
+                    match manual_visibility.as_str() {
+                        "Show" => visible,
+                        "Hide" => animation::Outcome::Hidden,
+                        _ => match (self.physical_keyboard, self.visibility_override) {
+                            (_, visibility::State::ForcedHidden) => animation::Outcome::Hidden,
+                            (_, visibility::State::ForcedVisible) => visible,
+                            (Presence::Present, visibility::State::NotForced) => animation::Outcome::Hidden,
+                            (Presence::Missing, visibility::State::NotForced) => match self.im {
+                                InputMethod::Active(_) => visible,
+                                InputMethod::InactiveSince(since) => {
+                                    if now < since + animation::HIDING_TIMEOUT { visible }
+                                    else { animation::Outcome::Hidden }
+                                },
                             },
                         },
                     }
@@ -550,6 +555,12 @@ impl ActorState for Application {
 
     /// Returns the next time to update the outcome.
     fn get_next_wake(&self, now: Instant) -> Option<Instant> {
+        // When a manual visibility override is active, there is no
+        // automatic hide animation to wait for.
+        let manual_visibility = Settings::new("sm.puri.Wheekboard").string("visibility");
+        if manual_visibility != "Auto" {
+            return None;
+        }
         match self {
             Self {
                 visibility_override: visibility::State::NotForced,

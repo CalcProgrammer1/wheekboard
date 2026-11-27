@@ -49,6 +49,21 @@
         An empty string means no preference, using the default behavior.
       </description>
     </key>
+    <key name='visibility' type='s'>
+      <choices>
+        <choice value='Auto'/>
+        <choice value='Show'/>
+        <choice value='Hide'/>
+      </choices>
+      <default>'Auto'</default>
+      <summary>Manual override for keyboard panel visibility</summary>
+      <description>
+        Overrides the automatic show/hide behavior driven by the Wayland input
+        protocol. "Auto" (the default) keeps the current behavior, showing the
+        panel when an input field requests it and hiding it otherwise. "Show"
+        forces the panel to stay visible, and "Hide" forces it to stay hidden.
+      </description>
+    </key>
   </schema>
 </schemalist>
 
