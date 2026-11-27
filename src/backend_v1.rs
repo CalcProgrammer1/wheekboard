@@ -111,10 +111,53 @@ impl InputBackend for WaylandV1Backend {
                     Modifier::Mod4 => 64,
                 })
                 .fold(0u32, |a, b| a | b);
-            // Ensure the compositor's modifier state is up to date
-            let _ = self.set_modifiers(depressed);
-            let mut sent_as_key = false;
             if depressed != 0 {
+                // KWin's grab_keyboard needs modifier state set via modifiers() event
+                // BEFORE processing key events. XKB rules then translate keycode+modifiers
+                // into the correct keysym for the focused app. We also simulate physical
+                // modifier key presses (like a real keyboard) to ensure KWin applies them.
+                let _ = self.set_modifiers(depressed);
+
+                // Simulate physical modifier key presses so KWin's grab_keyboard recognizes
+                // the modifiers as physically held during character key events.
+                let ctrl = if depressed & 4 != 0 { Some(crate::keycodes::KEY_LEFTCTRL) } else { None };
+                let alt = if depressed & 8 != 0 { Some(crate::keycodes::KEY_LEFTALT) } else { None };
+                let meta = if depressed & 64 != 0 { Some(crate::keycodes::KEY_LEFTMETA) } else { None };
+                let shift = if depressed & 1 != 0 { Some(crate::keycodes::KEY_LEFTSHIFT) } else { None };
+
+                for kc in [ctrl, alt, meta, shift].into_iter().flatten() {
+                    let _ = self.send_key(kc, true, time);
+                }
+
+                // Send the actual character keycodes with modifier state active
+                for ks in keysyms.iter() {
+                    if let Some(evdev) = keysym_to_evdev(&ks.0) {
+                        let _ = self.send_key(evdev, true, time);
+                        let _ = self.send_key(evdev, false, time);
+                    } else {
+                        // Non-keycode keysyms (Escape, Tab, etc.) — send via keysym with
+                        // modifier bitmask so KWin can translate them.
+                        let sym = xkbcommon::xkb::keysym_from_name(
+                            &ks.0,
+                            xkbcommon::xkb::KEYSYM_CASE_INSENSITIVE,
+                        ).raw();
+                        if sym != 0 {
+                            let _ = self.send_keysym(sym, true, depressed, time);
+                            let _ = self.send_keysym(sym, false, depressed, time);
+                        }
+                    }
+                }
+
+                // Release simulated modifier keycodes (in reverse order)
+                for kc in [shift, meta, alt, ctrl].into_iter().flatten() {
+                    let _ = self.send_key(kc, false, time);
+                }
+
+                SubmittedAction::IMService
+            } else {
+                // No modifiers — safe to use raw keycode path for simple keys.
+                // KWin's grab_keyboard maps these keycodes via its XKB rules.
+                let mut sent_as_key = false;
                 for ks in keysyms.iter() {
                     if let Some(evdev) = keysym_to_evdev(&ks.0) {
                         sent_as_key = true;
@@ -122,39 +165,18 @@ impl InputBackend for WaylandV1Backend {
                         let _ = self.send_key(evdev, false, time);
                     }
                 }
-            }
-            if !sent_as_key {
-                // For modifier combinations, KWin's keysym handling
-                // ignores modifiers for most keys, so fall back to
-                // committing the resulting control/shifted character.
-                let mut committed = false;
-                if keysyms.len() == 1 {
-                    let ks = &keysyms[0];
-                    if ks.0.len() == 1 {
-                        let c = ks.0.chars().next().unwrap();
-                        if depressed & 4 != 0 && c.is_ascii_alphabetic() {
-                            // Ctrl+letter -> control character
-                            let ctrl_char = ((c.to_ascii_lowercase() as u8) - b'a' + 1) as char;
-                            let _ = self.commit_string(&ctrl_char.to_string());
-                            committed = true;
-                        } else if depressed & 1 != 0 && c.is_ascii_lowercase() {
-                            let _ = self.commit_string(&c.to_ascii_uppercase().to_string());
-                            committed = true;
+                if !sent_as_key {
+                    for ks in keysyms.iter() {
+                        let sym = xkbcommon::xkb::keysym_from_name(
+                            &ks.0,
+                            xkbcommon::xkb::KEYSYM_CASE_INSENSITIVE,
+                        ).raw();
+                        if sym != 0 {
+                            let _ = self.send_keysym(sym, true, 0, time);
+                            let _ = self.send_keysym(sym, false, 0, time);
                         }
                     }
                 }
-                if !committed {
-                    for ks in keysyms.iter() {
-                        let sym = xkbcommon::xkb::keysym_from_name(&ks.0, xkbcommon::xkb::KEYSYM_NO_FLAGS).raw();
-                        let _ = self.send_keysym(sym, true, depressed, time);
-                    }
-                }
-                if committed {
-                    SubmittedAction::IMService
-                } else {
-                    SubmittedAction::Keysym(keysyms.to_vec())
-                }
-            } else {
                 SubmittedAction::IMService
             }
         } else {

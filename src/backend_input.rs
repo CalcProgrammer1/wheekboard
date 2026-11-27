@@ -335,16 +335,16 @@ pub fn keysym_to_evdev(sym: &str) -> Option<u32> {
     if sym.len() == 1 {
         let c = sym.chars().next().unwrap();
         if c.is_ascii_lowercase() {
-            return Some(30 + (c as u32 - 'a' as u32)); // KEY_A..KEY_Z
+            // Use correct QWERTY evdev keycodes from LOWERCASE_KEYCODES (not contiguous math)
+            return Some(LOWERCASE_KEYCODES[(c as usize) - ('a' as usize)]);
         }
         if c.is_ascii_uppercase() {
-            return Some(30 + (c.to_ascii_lowercase() as u32 - 'a' as u32));
+            return Some(LOWERCASE_KEYCODES[(c.to_ascii_lowercase() as usize) - ('a' as usize)]);
         }
         if c.is_ascii_digit() {
-            // KEY_1..KEY_9, KEY_0
-            let d = c as u32 - '0' as u32;
-            if d == 0 { return Some(11); } // KEY_0
-            return Some(1 + d); // KEY_1..KEY_9
+            // KEY_1..KEY_9, KEY_0 (use correct DIGIT_KEYCODES array)
+            let d = (c as usize) - ('0' as usize);
+            return Some(DIGIT_KEYCODES[d]);
         }
     }
     match sym {
