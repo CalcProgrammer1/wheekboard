@@ -21,7 +21,7 @@ use glib::variant::ToVariant;
 use gtk::prelude::*;
 use crate::logging::Warn;
 
-mod c {
+pub mod c {
     use std::os::raw::c_char;
 
     extern "C" {
@@ -107,7 +107,7 @@ mod variants {
     }
 }
 
-fn get_settings(schema_name: &str) -> Option<gio::Settings> {
+pub fn get_settings(schema_name: &str) -> Option<gio::Settings> {
     let mut error_handler = logging::Print{};
 
     let ss = gio::SettingsSchemaSource::default();
@@ -231,7 +231,7 @@ fn translate_layout_names(layouts: &Vec<LayoutId>) -> Vec<OwnedTranslation> {
         .collect()
 }
 
-fn open_settings_dialog() {
+pub fn open_settings_dialog() {
     let settings = match get_settings("sm.puri.Wheekboard") {
         Some(s) => s,
         None => return,

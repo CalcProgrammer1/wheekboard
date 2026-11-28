@@ -14,6 +14,9 @@ use crate::state;
 use gio::Settings;
 use glib::{ControlFlow, MainContext, Priority, Receiver};
 
+#[path = "tray.rs"]
+mod tray;
+
 
 mod c {
     use super::*;
@@ -145,6 +148,9 @@ mod c {
         let _leaked_settings = Box::leak(Box::new(settings));
         let _leaked_handler = Box::leak(Box::new(settings_sender));
         eprintln!("[wheekboard] Connected to gsettings changed signal for sm.puri.Wheekboard");
+
+        // Initialize the system tray / status icon
+        tray::init(state_manager.clone());
 
         let outputs = Outputs::new(state_manager.clone());
         let mut wayland = Box::new(Wayland::new(outputs));

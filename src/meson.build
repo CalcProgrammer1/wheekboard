@@ -50,6 +50,7 @@ deps = [
   dependency('gio-unix-2.0'),
   dependency('gnome-desktop-3.0', version: '>=3.0'),
   dependency('gtk+-3.0', version: '>=3.0'),
+  dependency('gobject-2.0'),
   dependency('libbsd'),
   libfeedback_dep,
   dependency('wayland-client', version: '>=1.14'),
