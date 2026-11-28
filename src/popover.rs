@@ -231,6 +231,104 @@ fn translate_layout_names(layouts: &Vec<LayoutId>) -> Vec<OwnedTranslation> {
         .collect()
 }
 
+fn open_settings_dialog() {
+    let settings = match get_settings("sm.puri.Wheekboard") {
+        Some(s) => s,
+        None => return,
+    };
+    // Keep the GSettings object alive for the lifetime of the dialog.
+    let _leaked = Box::leak(Box::new(settings.clone()));
+
+    let dialog = gtk::Dialog::new();
+    dialog.set_title("Wheekboard Settings");
+    dialog.add_button("Close", gtk::ResponseType::Close);
+    dialog.set_default_response(gtk::ResponseType::Close);
+
+    let content = dialog.content_area();
+    let grid = gtk::Grid::new();
+    grid.set_row_spacing(8);
+    grid.set_column_spacing(12);
+    grid.set_margin_top(12);
+    grid.set_margin_bottom(12);
+    grid.set_margin_start(12);
+    grid.set_margin_end(12);
+    content.pack_start(&grid, true, true, 0);
+
+    let mut row = 0;
+    // scale horizontal
+    {
+        let label = gtk::Label::new(Some("Scale in horizontal orientation (%)"));
+        label.set_halign(gtk::Align::Start);
+        grid.attach(&label, 0, row, 1, 1);
+        let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 1.0);
+        scale.set_draw_value(true);
+        // Read current value from gsettings and set on scale
+        let current = settings.double("scale-in-horizontal-screen-orientation");
+        scale.set_value(current);
+        // Connect changes back to gsettings
+        let settings_clone = settings.clone();
+        scale.connect_value_changed(move |s| {
+            settings_clone.set_double("scale-in-horizontal-screen-orientation", s.value());
+        });
+        grid.attach(&scale, 1, row, 1, 1);
+        row += 1;
+    }
+    // scale vertical
+    {
+        let label = gtk::Label::new(Some("Scale in vertical orientation (%)"));
+        label.set_halign(gtk::Align::Start);
+        grid.attach(&label, 0, row, 1, 1);
+        let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 1.0);
+        scale.set_draw_value(true);
+        let current = settings.double("scale-in-vertical-screen-orientation");
+        scale.set_value(current);
+        let settings_clone = settings.clone();
+        scale.connect_value_changed(move |s| {
+            settings_clone.set_double("scale-in-vertical-screen-orientation", s.value());
+        });
+        grid.attach(&scale, 1, row, 1, 1);
+        row += 1;
+    }
+    // fit panel
+    {
+        let label = gtk::Label::new(Some("Layouts stretch to fit panel"));
+        label.set_halign(gtk::Align::Start);
+        grid.attach(&label, 0, row, 1, 1);
+        let sw = gtk::Switch::new();
+        settings.bind("layout-shape-changes-to-fit-panel", &sw, "active").build();
+        grid.attach(&sw, 1, row, 1, 1);
+        row += 1;
+    }
+    // preferred display
+    {
+        let label = gtk::Label::new(Some("Preferred display"));
+        label.set_halign(gtk::Align::Start);
+        grid.attach(&label, 0, row, 1, 1);
+        let entry = gtk::Entry::new();
+        settings.bind("preferred-display", &entry, "text").build();
+        grid.attach(&entry, 1, row, 1, 1);
+        row += 1;
+    }
+    // visibility override
+    {
+        let label = gtk::Label::new(Some("Panel visibility"));
+        label.set_halign(gtk::Align::Start);
+        grid.attach(&label, 0, row, 1, 1);
+        let combo = gtk::ComboBoxText::new();
+        for v in ["Auto", "Show", "Hide"].iter() {
+            combo.append(Some(v), v);
+        }
+        settings.bind("visibility", &combo, "active-id").build();
+        grid.attach(&combo, 1, row, 1, 1);
+        row += 1;
+    }
+
+    dialog.connect_response(|d, _| {
+        unsafe { d.destroy(); }
+    });
+
+    dialog.show_all();
+}
 pub fn show(
     window: EekGtkKeyboard,
     position: Bounds,
@@ -386,8 +484,7 @@ pub fn show(
     let settings_action = gio::SimpleAction::new("settings", None);
     settings_action.set_enabled(popover.settings_active);
     settings_action.connect_activate(move |_, _| {
-        let s = CString::new("keyboard").unwrap();
-        unsafe { c::popover_open_settings_panel(s.as_ptr()) };
+        open_settings_dialog();
     });
     action_group.add_action(&settings_action);
 
