@@ -154,6 +154,21 @@ $ gsettings reset sm.puri.Wheekboard preferred-display
 Note: If the keyboard is open when the settings are changed, the changes will not be visible until the keyboard is opened again, or the layout is changed.
 While using Phosh, you can long-click/long-tap the home-bar at the bottom, to open and close the keyboard.
 
+You can override the automatic show/hide behavior of the keyboard panel with:
+
+```sh
+$ gsettings set sm.puri.Wheekboard visibility Show
+$ gsettings set sm.puri.Wheekboard visibility Hide
+$ gsettings set sm.puri.Wheekboard visibility Auto
+```
+
+`Auto` (the default) keeps the current behavior, showing the panel when an
+input field requests it. `Show` forces the panel to stay visible and `Hide`
+forces it to stay hidden.
+
+All of these settings are also available through the "Keyboard Settings" entry
+in the keyboard's popover menu, which opens a settings dialog.
+
 To reset all settings to default, you can use:
 
 ```sh
