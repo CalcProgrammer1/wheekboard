@@ -172,15 +172,58 @@ impl LayoutId {
     }
 }
 
-fn set_visible_layout(
-    layout_id: &LayoutId,
-) {
+pub fn set_visible_layout(layout_id: &LayoutId) {
     match layout_id {
         LayoutId::System { kind, name } => {
             set_layout(kind, name);
         },
         _ => {},
     }
+}
+
+/// Returns the available layouts as `(display label, LayoutId)` pairs, sorted for
+/// display. Mirrors the enumeration used by the layout popover.
+pub fn list_layouts() -> Vec<(String, LayoutId)> {
+    let settings = get_settings("org.gnome.desktop.input-sources");
+    let inputs = settings
+        .map(|settings| {
+            let inputs = settings.value("sources");
+            variants::get_tuples(inputs)
+        })
+        .unwrap_or_else(|| Vec::new());
+    let system_layouts: Vec<LayoutId> = inputs.into_iter()
+        .map(|(kind, name)| LayoutId::System { kind, name })
+        .collect();
+    let overlay_layouts: Vec<LayoutId> = resources::get_overlays().into_iter()
+        .map(|name| LayoutId::Local(name.to_string()))
+        .collect();
+    let custom_layouts: Vec<LayoutId> = loading::get_custom_layouts().into_iter()
+        .map(LayoutId::Custom)
+        .collect();
+
+    let translated_names = translate_layout_names(&system_layouts);
+    let mut human_names: Vec<(OwnedTranslation, LayoutId)> = translated_names
+        .into_iter()
+        .zip(system_layouts.clone().into_iter())
+        .collect();
+    let custom_human: Vec<(OwnedTranslation, LayoutId)> = custom_layouts.iter()
+        .map(|l| (OwnedTranslation(l.get_name().to_string()), l.clone()))
+        .collect();
+    human_names.extend(custom_human);
+    let overlay_human: Vec<(OwnedTranslation, LayoutId)> = overlay_layouts.iter()
+        .map(|l| (OwnedTranslation(l.get_name().to_string()), l.clone()))
+        .collect();
+    human_names.extend(overlay_human);
+    human_names.sort_unstable_by(|(tr_a, layout_a), (tr_b, layout_b)| {
+        match (layout_a, layout_b) {
+            (LayoutId::Local(_), LayoutId::System { .. }) => Ordering::Greater,
+            (LayoutId::System { .. }, LayoutId::Local(_)) => Ordering::Less,
+            (LayoutId::Custom(_), LayoutId::System { .. }) => Ordering::Greater,
+            (LayoutId::System { .. }, LayoutId::Custom(_)) => Ordering::Less,
+            _ => compare_current_locale(&tr_a.0, &tr_b.0)
+        }
+    });
+    human_names.into_iter().map(|(tr, l)| (tr.0, l)).collect()
 }
 
 /// Takes into account first any overlays, then system layouts from the list
