@@ -199,7 +199,7 @@ bundle_deps "${BINARY}"
 echo "    Bundled $(find "${APPDIR}/usr/lib/${MULTIARCH}" -maxdepth 1 -type f | wc -l) libraries"
 
 # Compile and install the GSettings schema
-cp "${REPO_DIR}/data/sm.puri.Wheekboard.gschema.xml" \
+cp "${REPO_DIR}/data/com.gitlab.CalcProgrammer1.Wheekboard.gschema.xml" \
    "${APPDIR}/usr/share/glib-2.0/schemas/"
 glib-compile-schemas "${APPDIR}/usr/share/glib-2.0/schemas"
 
@@ -413,7 +413,7 @@ Categories=Utility;GTK;
 Keywords=keyboard;onscreen;wayland;
 DESKTOP
 
-cat > "${APPDIR}/usr/share/applications/sm.puri.Wheekboard.desktop" <<'DESKTOP2'
+cat > "${APPDIR}/usr/share/applications/com.gitlab.CalcProgrammer1.Wheekboard.desktop" <<'DESKTOP2'
 [Desktop Entry]
 Name=Wheekboard
 GenericName=On-Screen Keyboard

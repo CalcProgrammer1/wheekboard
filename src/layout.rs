@@ -812,7 +812,7 @@ impl LayoutData {
         &self,
         available: Size,
     ) -> c::Transformation {
-        let gsettings = Settings::new("sm.puri.Wheekboard");
+        let gsettings = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
         let stretch_layout_to_fit_panel = gsettings.boolean ("layout-shape-changes-to-fit-panel");
 
         let layout_stretching_limit: f64;
@@ -1596,7 +1596,7 @@ mod test {
     #[test]
     fn check_bottom_margin() {
         // TODO: This should work correctly independent from the current settings on the system.
-        let gsettings = Settings::new("sm.puri.Wheekboard");
+        let gsettings = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
         let stretch_layout_to_fit_panel = gsettings.boolean("layout-shape-changes-to-fit-panel");
         // Just one button
         let view = View::new(vec![
@@ -1650,7 +1650,7 @@ mod test {
     #[test]
     fn check_stretching() {
         // TODO: This should work correctly independent from the current settings on the system.
-        let gsettings = Settings::new("sm.puri.Wheekboard");
+        let gsettings = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
         let stretch_layout_to_fit_panel = gsettings.boolean("layout-shape-changes-to-fit-panel");
         // Just one button
         let view = View::new(vec![

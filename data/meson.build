@@ -2,11 +2,11 @@ gnome = import('gnome')
 
 #workaround due to https://github.com/mesonbuild/meson/issues/1687
 copy_schema = custom_target('copy-gschema-to-builddir',
-  input: 'sm.puri.Wheekboard.gschema.xml',
-  output: 'sm.puri.Wheekboard.gschema.xml',
+  input: 'com.gitlab.CalcProgrammer1.Wheekboard.gschema.xml',
+  output: 'com.gitlab.CalcProgrammer1.Wheekboard.gschema.xml',
   command: ['cp', '@INPUT@', '@OUTPUT@']
 )
-schemas = ['sm.puri.Wheekboard.gschema.xml']
+schemas = ['com.gitlab.CalcProgrammer1.Wheekboard.gschema.xml']
 schemas_compiled = custom_target('schemas-compiled',
   build_by_default: true,
   output: 'gschemas.compiled',
@@ -36,7 +36,7 @@ squeekboard_resources = gnome.compile_resources(
 desktopconf = configuration_data()
 desktopconf.set('bindir', bindir)
 
-desktop_file = 'sm.puri.Wheekboard.desktop'
+desktop_file = 'com.gitlab.CalcProgrammer1.Wheekboard.desktop'
 
 i18n.merge_file(
     input: configure_file(

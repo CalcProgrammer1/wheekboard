@@ -1,6 +1,6 @@
 <schemalist>
-  <schema id="sm.puri.Wheekboard"
-          path="/sm.puri.Wheekboard/" >
+  <schema id="com.gitlab.CalcProgrammer1.Wheekboard"
+          path="/com/gitlab/CalcProgrammer1/Wheekboard/" >
     <key name='scale-in-horizontal-screen-orientation' type='d'>
       <range min="0" max="100"/>
       <default>40</default>

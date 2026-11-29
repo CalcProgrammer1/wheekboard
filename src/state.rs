@@ -360,7 +360,7 @@ impl Application {
             Event::SettingsChanged => {
                 eprintln!("[wheekboard] SettingsChanged event received");
                 if self.debug_mode_enabled {
-                    let gsettings = Settings::new("sm.puri.Wheekboard");
+                    let gsettings = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
                     let h_scale = gsettings.double("scale-in-horizontal-screen-orientation");
                     let v_scale = gsettings.double("scale-in-vertical-screen-orientation");
                     let fit_panel = gsettings.boolean("layout-shape-changes-to-fit-panel");
@@ -397,7 +397,7 @@ Outcome:
                 let screen_height = output.get_physical_size().unwrap().height.unwrap_or(Millimeter(120));
                 let screen_size_short_side = cmp::min(screen_width, screen_height);
 
-                let gsettings = Settings::new("sm.puri.Wheekboard");
+                let gsettings = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
                 let scale_setting_horizontal = gsettings.double("scale-in-horizontal-screen-orientation");
                 let scale_setting_vertical = gsettings.double("scale-in-vertical-screen-orientation");
 
@@ -459,7 +459,7 @@ Outcome:
     }
 
     fn resolve_preferred_output(&self) -> Option<OutputId> {
-        let gsettings = Settings::new("sm.puri.Wheekboard");
+        let gsettings = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
         let preferred_display = gsettings.string("preferred-display");
 
         if preferred_display.is_empty() {
@@ -530,7 +530,7 @@ impl ActorState for Application {
                         }
                     };
 
-                    let manual_visibility = Settings::new("sm.puri.Wheekboard").string("visibility");
+                    let manual_visibility = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard").string("visibility");
                     match manual_visibility.as_str() {
                         "Show" => visible,
                         "Hide" => animation::Outcome::Hidden,
@@ -557,7 +557,7 @@ impl ActorState for Application {
     fn get_next_wake(&self, now: Instant) -> Option<Instant> {
         // When a manual visibility override is active, there is no
         // automatic hide animation to wait for.
-        let manual_visibility = Settings::new("sm.puri.Wheekboard").string("visibility");
+        let manual_visibility = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard").string("visibility");
         if manual_visibility != "Auto" {
             return None;
         }
