@@ -275,7 +275,7 @@ fn translate_layout_names(layouts: &Vec<LayoutId>) -> Vec<OwnedTranslation> {
 }
 
 pub fn open_settings_dialog() {
-    let settings = match get_settings("sm.puri.Wheekboard") {
+    let settings = match get_settings("com.gitlab.CalcProgrammer1.Wheekboard") {
         Some(s) => s,
         None => return,
     };

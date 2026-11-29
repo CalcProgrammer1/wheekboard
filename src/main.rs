@@ -132,10 +132,10 @@ mod c {
 
         // Connect to gsettings changes to detect when settings are modified
         // This allows the keyboard to respond to gsettings set commands immediately
-        eprintln!("[wheekboard] About to create Settings object for sm.puri.Wheekboard");
+        eprintln!("[wheekboard] About to create Settings object for com.gitlab.CalcProgrammer1.Wheekboard");
         
         let settings_manager = state_manager.clone();
-        let settings = Settings::new("sm.puri.Wheekboard");
+        let settings = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
         eprintln!("[wheekboard] Settings object created successfully");
         let settings_sender = settings.connect_changed(None, move |_settings, _key| {
             eprintln!("[wheekboard] gsettings changed signal received for key: {:?}", _key);
@@ -147,7 +147,7 @@ mod c {
         // This is necessary because the signal callback needs to outlive this function
         let _leaked_settings = Box::leak(Box::new(settings));
         let _leaked_handler = Box::leak(Box::new(settings_sender));
-        eprintln!("[wheekboard] Connected to gsettings changed signal for sm.puri.Wheekboard");
+        eprintln!("[wheekboard] Connected to gsettings changed signal for com.gitlab.CalcProgrammer1.Wheekboard");
 
         // Initialize the system tray / status icon
         tray::init(state_manager.clone());

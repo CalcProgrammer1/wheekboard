@@ -419,7 +419,7 @@ main (int argc, char **argv)
 
     if (scale_in_horizontal >= 0.0 || scale_in_vertical >= 0.0 ||
         fit_panel || preferred_display) {
-        settings = g_settings_new ("sm.puri.Wheekboard");
+        settings = g_settings_new ("com.gitlab.CalcProgrammer1.Wheekboard");
     }
 
     // Set scale from command line if provided, to override GSettings.

@@ -95,7 +95,7 @@ struct SniItem {
 
 impl SniItem {
     fn new(state_manager: EventLoop) -> Self {
-        let s = gio::Settings::new("sm.puri.Wheekboard");
+        let s = gio::Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
         let forced = s.string("visibility").as_str() == "Show";
         SniItem {
             forced_visible: AtomicBool::new(forced),
@@ -117,7 +117,7 @@ impl SniItem {
         self.forced_visible.store(new_forced, std::sync::atomic::Ordering::SeqCst);
 
         // Persist to gsettings (best-effort; may be a no-op with the memory backend).
-        let settings = gio::Settings::new("sm.puri.Wheekboard");
+        let settings = gio::Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
         let _ = settings.set_string("visibility", if new_forced { "Show" } else { "Auto" });
 
         // Directly notify the state machine. This is reliable regardless of the

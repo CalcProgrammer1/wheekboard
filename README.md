@@ -124,20 +124,20 @@ Settings
 You can set the height of the keyboard panel as a percentage of the screen height:
 
 ```sh
-$ gsettings set sm.puri.Wheekboard scale-in-horizontal-screen-orientation 100
-$ gsettings set sm.puri.Wheekboard scale-in-vertical-screen-orientation 100
+$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard scale-in-horizontal-screen-orientation 100
+$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard scale-in-vertical-screen-orientation 100
 ```
 and whether layouts will stretch to fit the panel with:
 
 ```sh
-$ gsettings set sm.puri.Wheekboard layout-shape-changes-to-fit-panel true
-$ gsettings set sm.puri.Wheekboard layout-shape-changes-to-fit-panel false
+$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard layout-shape-changes-to-fit-panel true
+$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard layout-shape-changes-to-fit-panel false
 ```
 
 You can set a preferred display for the keyboard with:
 
 ```sh
-$ gsettings set sm.puri.Wheekboard preferred-display "DP-1"
+$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard preferred-display "DP-1"
 ```
 
 The `preferred-display` setting can be set to:
@@ -148,7 +148,7 @@ If the specified display is not found, the keyboard falls back to the default be
 To reset the setting to default (empty string), use:
 
 ```sh
-$ gsettings reset sm.puri.Wheekboard preferred-display
+$ gsettings reset com.gitlab.CalcProgrammer1.Wheekboard preferred-display
 ```
 
 Note: If the keyboard is open when the settings are changed, the changes will not be visible until the keyboard is opened again, or the layout is changed.
@@ -157,9 +157,9 @@ While using Phosh, you can long-click/long-tap the home-bar at the bottom, to op
 You can override the automatic show/hide behavior of the keyboard panel with:
 
 ```sh
-$ gsettings set sm.puri.Wheekboard visibility Show
-$ gsettings set sm.puri.Wheekboard visibility Hide
-$ gsettings set sm.puri.Wheekboard visibility Auto
+$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard visibility Show
+$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard visibility Hide
+$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard visibility Auto
 ```
 
 `Auto` (the default) keeps the current behavior, showing the panel when an
@@ -172,7 +172,7 @@ in the keyboard's popover menu, which opens a settings dialog.
 To reset all settings to default, you can use:
 
 ```sh
-$ gsettings reset-recursively sm.puri.Wheekboard
+$ gsettings reset-recursively com.gitlab.CalcProgrammer1.Wheekboard
 ```
 
 Developing
