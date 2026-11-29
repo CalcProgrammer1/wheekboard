@@ -6,10 +6,14 @@
  */
 
 use crate::main::EventLoop;
+use crate::popover::{self, LayoutId, open_settings_dialog, set_visible_layout};
 use crate::state;
 use zbus::{Connection, ObjectServer, fdo, dbus_interface, dbus_proxy};
+use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
+use std::sync::Mutex;
 use gdk::prelude::SettingsExt;
+use glib::ControlFlow;
 
 const SNI_ID: &str = "wheekboard-keyboard";
 const SNI_ICON_NAME: &str = "input-keyboard-symbolic";
@@ -19,6 +23,61 @@ const SNI_STATUS_PASSIVE: &str = "passive";
 const SNI_ITEM_SERVICE: &str = "com.wheekboard.StatusNotifierItem";
 const SNI_ITEM_OBJECT_PATH: &str = "/StatusNotifierItem";
 const SNI_ITEM_INTERFACE: &str = "org.kde.StatusNotifierItem";
+
+// com.canonical.dbusmenu constants for the right-click menu.
+const DBUSMENU_INTERFACE: &str = "com.canonical.dbusmenu";
+const DBUSMENU_PATH: &str = "/StatusNotifierItemMenu";
+const DBUSMENU_VERSION: u32 = 3;
+const MENU_ROOT: i32 = 0;
+const MENU_LAYOUTS: i32 = 1;
+const MENU_SEPARATOR: i32 = 2;
+const MENU_SETTINGS: i32 = 3;
+const MENU_EXIT: i32 = 4;
+const MENU_LAYOUT_BASE: i32 = 100;
+
+/// `(ia{sv}av)` layout entry: (id, properties, children). Used as the return
+/// type of `com.canonical.dbusmenu.GetLayout`.
+type LayoutEntry = (i32, HashMap<String, zvariant::OwnedValue>, Vec<zvariant::OwnedValue>);
+
+/// A node in the dbusmenu tree, serialized as the spec's `(ia{sv}av)` layout
+/// structure: (id, properties, children).
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+struct MenuNode {
+    id: i32,
+    properties: HashMap<String, zvariant::OwnedValue>,
+    children: Vec<MenuNode>,
+}
+
+impl MenuNode {
+    /// Convert this node to the D-Bus `(ia{sv}av)` representation as OwnedValue.
+    fn to_owned_value(&self) -> zvariant::OwnedValue {
+        let structure: zvariant::Structure<'_> = self.to_layout().into();
+        let value: zvariant::Value<'_> = zvariant::Value::Structure(structure);
+        value.into()
+    }
+
+    /// Convert this node to the spec's `(ia{sv}av)` layout tuple directly
+    /// (id, properties, children). Children are encoded as variants of this
+    /// same structure, as required by the `av` array element type.
+    fn to_layout(&self) -> LayoutEntry {
+        let children: Vec<zvariant::OwnedValue> =
+            self.children.iter().map(|c| c.to_owned_value()).collect();
+        (self.id, self.properties.clone(), children)
+    }
+}
+
+/// Recursively find a node by id within a menu tree.
+fn find_node(node: &MenuNode, id: i32) -> Option<MenuNode> {
+    if node.id == id {
+        return Some(node.clone());
+    }
+    for child in &node.children {
+        if let Some(found) = find_node(child, id) {
+            return Some(found);
+        }
+    }
+    None
+}
 
 #[dbus_proxy(
     interface = "org.kde.StatusNotifierWatcher",
@@ -71,6 +130,214 @@ impl SniItem {
         let _ = self.state_manager.clone().send(event);
 
         Self::log(&format!("toggle_visibility: new_forced={}", new_forced));
+    }
+}
+
+struct SniMenu {
+    state_manager: EventLoop,
+    layouts: Mutex<Vec<(String, LayoutId)>>,
+    selected: Mutex<Option<usize>>,
+}
+
+impl SniMenu {
+    fn new(state_manager: EventLoop) -> Self {
+        let layouts = popover::list_layouts();
+        SniMenu {
+            state_manager,
+            layouts: Mutex::new(layouts),
+            selected: Mutex::new(None),
+        }
+    }
+
+    fn item_props(
+        label: &str,
+        item_type: &str,
+        visible: bool,
+        enabled: bool,
+        toggle_state: Option<i32>,
+    ) -> HashMap<String, zvariant::OwnedValue> {
+        let mut props = HashMap::new();
+        props.insert("label".to_string(), zvariant::Value::from(label).into());
+        props.insert("visible".to_string(), zvariant::OwnedValue::from(visible));
+        props.insert("enabled".to_string(), zvariant::OwnedValue::from(enabled));
+        props.insert("type".to_string(), zvariant::Value::from(item_type).into());
+        if let Some(t) = toggle_state {
+            props.insert("toggle-state".to_string(), zvariant::OwnedValue::from(t));
+        }
+        props
+    }
+
+    fn build_layout(&self) -> MenuNode {
+        let layouts = self.layouts.lock().unwrap().clone();
+        let selected = self.selected.lock().unwrap().clone();
+
+        let layout_children: Vec<MenuNode> = layouts
+            .iter()
+            .enumerate()
+            .map(|(i, (label, _layout_id))| {
+                let id = MENU_LAYOUT_BASE + i as i32;
+                let toggle_state = if selected == Some(i) { Some(1) } else { None };
+                MenuNode {
+                    id,
+                    properties: Self::item_props(label, "radio", true, true, toggle_state),
+                    children: Vec::new(),
+                }
+            })
+            .collect();
+
+        let mut layouts_props = Self::item_props("Layouts", "standard", true, !layouts.is_empty(), None);
+        layouts_props.insert(
+            "children-display".to_string(),
+            zvariant::Value::from("submenu").into(),
+        );
+
+        MenuNode {
+            id: MENU_ROOT,
+            properties: Self::item_props("Wheekboard", "standard", true, true, None),
+            children: vec![
+                MenuNode { id: MENU_LAYOUTS, properties: layouts_props, children: layout_children },
+                MenuNode { id: MENU_SEPARATOR, properties: Self::item_props("", "separator", true, true, None), children: Vec::new() },
+                MenuNode { id: MENU_SETTINGS, properties: Self::item_props("Settings", "standard", true, true, None), children: Vec::new() },
+                MenuNode { id: MENU_EXIT, properties: Self::item_props("Exit", "standard", true, true, None), children: Vec::new() },
+            ],
+        }
+    }
+
+    fn handle_event(&self, id: i32, event_id: &str) {
+        if event_id != "clicked" {
+            return;
+        }
+        match id {
+            MENU_SETTINGS => {
+                let _ = glib::idle_add(move || {
+                    open_settings_dialog();
+                    ControlFlow::Break
+                });
+            }
+            MENU_EXIT => {
+                let _ = glib::idle_add(move || {
+                    unsafe { crate::popover::c::squeek_quit() };
+                    ControlFlow::Break
+                });
+            }
+            id if id >= MENU_LAYOUT_BASE => {
+                let idx = (id - MENU_LAYOUT_BASE) as usize;
+                let layouts = self.layouts.lock().unwrap().clone();
+                if let Some((_label, layout_id)) = layouts.get(idx).cloned() {
+                    *self.selected.lock().unwrap() = Some(idx);
+                    let sm = self.state_manager.clone();
+                    let layout = layout_id.clone();
+                    let _ = glib::idle_add(move || {
+                        set_visible_layout(&layout);
+                        match &layout {
+                            LayoutId::Custom(name) => {
+                                let _ = sm.send(state::Event::LayoutChoice(state::LayoutChoice {
+                                    name: name.clone(),
+                                    source: state::LayoutSource::Other("file".into()),
+                                }));
+                            }
+                            _ => {
+                                let _ = sm.send(state::Event::OverlayChanged(layout.clone()));
+                            }
+                        }
+                        ControlFlow::Break
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[dbus_interface(name = "com.canonical.dbusmenu")]
+impl SniMenu {
+    #[dbus_interface(property)]
+    fn version(&self) -> u32 {
+        DBUSMENU_VERSION
+    }
+
+    #[dbus_interface(property)]
+    fn text_direction(&self) -> &str {
+        "ltr"
+    }
+
+    #[dbus_interface(property)]
+    fn status(&self) -> &str {
+        "normal"
+    }
+
+    #[dbus_interface(property)]
+    fn icon_theme_path(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn get_layout(
+        &self,
+        parent_id: i32,
+        _recursion_depth: i32,
+        _property_names: Vec<String>,
+    ) -> fdo::Result<(u32, LayoutEntry)> {
+        let root = self.build_layout();
+        let node = if parent_id == MENU_ROOT {
+            root
+        } else {
+            find_node(&root, parent_id).unwrap_or(root)
+        };
+        Ok((DBUSMENU_VERSION, node.to_layout()))
+    }
+
+    fn get_group_properties(
+        &self,
+        ids: Vec<i32>,
+        property_names: Vec<String>,
+    ) -> fdo::Result<Vec<(i32, HashMap<String, zvariant::OwnedValue>)>> {
+        let root = self.build_layout();
+        let mut result = Vec::new();
+        for id in ids {
+            if let Some(node) = find_node(&root, id) {
+                let props = if property_names.is_empty() {
+                    node.properties
+                } else {
+                    node.properties
+                        .into_iter()
+                        .filter(|(k, _)| property_names.contains(k))
+                        .collect()
+                };
+                result.push((id, props));
+            }
+        }
+        Ok(result)
+    }
+
+    fn get_property(&self, id: i32, name: &str) -> fdo::Result<zvariant::OwnedValue> {
+        let root = self.build_layout();
+        find_node(&root, id)
+            .and_then(|node| node.properties.get(name).cloned())
+            .map(Ok)
+            .unwrap_or_else(|| Ok(zvariant::OwnedValue::from(0i32)))
+    }
+
+    fn event(&self, id: i32, event_id: &str, _data: zvariant::OwnedValue, _timestamp: u32) -> fdo::Result<()> {
+        self.handle_event(id, event_id);
+        Ok(())
+    }
+
+    fn event_group(
+        &self,
+        events: Vec<(i32, String, zvariant::OwnedValue, u32)>,
+    ) -> fdo::Result<Vec<(i32, String, zvariant::OwnedValue, u32)>> {
+        for (id, event_id, _data, _timestamp) in &events {
+            self.handle_event(*id, event_id);
+        }
+        Ok(Vec::new())
+    }
+
+    fn about_to_show(&self, id: i32) -> fdo::Result<(bool, Vec<i32>)> {
+        Ok((true, vec![id]))
+    }
+
+    fn about_to_show_group(&self, _ids: Vec<i32>) -> fdo::Result<(Vec<i32>, Vec<i32>)> {
+        Ok((Vec::new(), Vec::new()))
     }
 }
 
@@ -171,7 +438,9 @@ fn run_sni_loop(state_manager: EventLoop) -> zbus::Result<()> {
 
     let mut object_server = ObjectServer::new(&connection);
     let sni_item = SniItem::new(state_manager.clone());
+    let sni_menu = SniMenu::new(state_manager.clone());
     object_server.at(&SNI_ITEM_OBJECT_PATH.try_into()?, sni_item)?;
+    object_server.at(&DBUSMENU_PATH.try_into()?, sni_menu)?;
 
 
 
