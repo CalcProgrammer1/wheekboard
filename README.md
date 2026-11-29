@@ -1,18 +1,15 @@
 *🐹 wheekboard 🐹* - a Wayland on-screen keyboard
 ========================================
 
-*Wheekboard* is the on-screen-keyboard input-method for Phosh. It is primarily designed for smartphones, tablet-PCs, and other devices with touchscreens.
+*Wheekboard* is an on-screen keyboard for Wayland, primarily designed for smartphones, tablets, handhelds, and other devices with touchscreens.
 
-It still squeaks because some Rust got inside, but it's a different kind of squeak.
+As it is a fork of squeekboard, it still squeaks because some Rust got inside, but it's a different kind of squeak.
 
-Wheekboard is a fork of Squeekboard aimed at adding compatibility with other environments and customization options.
+Wheekboard is focused on expanding squeekboard's capabilities.  It aims to work across all Wayland environments, not just Phosh.  It is mainly being optimized to work on KDE Plasma Wayland.  I'd like it to be a viable input method for devices running SteamOS and SteamOS-like distros, as KDE's included OSK is very limited.  Wheekboard allows all modifiers and functional keys, and being build on top of squeekboard, supports custom layouts defined in yaml files.
 
 This project has been developed with the assistance of free AI tools (primarily beam-free and laguna-s-2.1-free).  I'm not well versed in Rust but Squeekboard
 was my favorite OSK in Linux and it's been sitting relatively abandoned for a while.  I'd rather put free AI tools to work to get what I want than live with
 Squeekboard's flaws.  After each round of AI changes I've gone through manually and cleaned up unnecessary changes and done a sanity check.
-
-My goal with this project is primarily to get Squeekboard usable on platforms other than Phosh so it can be used on things like the Steam Deck and ARM gaming
-handhelds in desktop mode.
 
 Features
 --------
@@ -33,20 +30,15 @@ Features
   - Wayland input-method-v1
   - UInput
 - Proper Wayland fractional scaling support
-- Better integration with KDE Plasma
-  - Creates an invisible full-screen window when the keyboard is visible, which pushes the Plasma taskbar out of floating mode
+- Cleaner scaling settings, based on percentage of screen height
 - Allow custom filenames for .yaml layouts rather than just the existing layout names
+- Settings window
+- Tray icon for toggling keyboard and accessing settings while hidden
 
 Creating layouts
 -------------------
 
 If you want to work on layouts, check out the [guide](doc/tutorial.md).
-
-Nightly builds
---------------
-
-For testing the latest commits of the `main`-branch, one can install the nightly builds of Squeekboard.
-For more information about the nightly builds, read the ["Phosh Nightly Package Builds"-blog-post](https://phosh.mobi/posts/phosh-nightly/).
 
 Building
 --------
@@ -58,8 +50,8 @@ See `.gitlab-ci.yml` or run `apt-get build-dep .`
 ### Build from git repo
 
 ```sh
-$ git clone https://gitlab.gnome.org/World/Phosh/squeekboard.git
-$ cd squeekboard
+$ git clone https://gitlab.com/CalcProgrammer1/wheekboard.git
+$ cd wheekboard
 $ mkdir _build
 $ meson setup _build/
 $ cd _build
@@ -73,18 +65,11 @@ Running
 
 ```sh
 $ cd ../build/
-$ src/squeekboard
+$ src/wheekboard
 ```
+Wheekboard's panel will appear whenever a compatible application requests an input method. Click a text field in any GTK application, like `python3 ./tools/entry.py`.
 
-If no compatible Wayland compositor is running yet, you can use Phoc (after installing it):
-
-```sh
-$ phoc --exec 'src/squeekboard'
-```
-
-Squeekboard's panel will appear whenever a compatible application requests an input method. Click a text field in any GTK application, like `python3 ./tools/entry.py`.
-
-Squeekboard honors the gnome "screen-keyboard-enabled" setting. Either enable this through gnome-settings under accessibility or run:
+Wheekboard honors the gnome "screen-keyboard-enabled" setting. Either enable this through gnome-settings under accessibility or run:
 
 ```sh
 $ gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true
@@ -124,8 +109,8 @@ Settings
 You can set the height of the keyboard panel as a percentage of the screen height:
 
 ```sh
-$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard scale-in-horizontal-screen-orientation 100
-$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard scale-in-vertical-screen-orientation 100
+$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard scale-in-horizontal-screen-orientation 50
+$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard scale-in-vertical-screen-orientation 50
 ```
 and whether layouts will stretch to fit the panel with:
 
@@ -174,8 +159,3 @@ To reset all settings to default, you can use:
 ```sh
 $ gsettings reset-recursively com.gitlab.CalcProgrammer1.Wheekboard
 ```
-
-Developing
-----------
-
-See [`doc/hacking.md`](doc/hacking.md) for this copy, or the [official documentation](https://world.pages.gitlab.gnome.org/Phosh/squeekboard) for the current release.
