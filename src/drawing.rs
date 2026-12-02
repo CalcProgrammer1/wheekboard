@@ -150,20 +150,28 @@ impl LockedStyle {
     ) -> LockedStyle {
         let active_mod = match action {
             Action::ApplyModifier(m) => mods.contains(m),
+            Action::LatchingModifier(m) => mods.contains(m),
             _ => false,
         };
-        
+
         let active_view = action.is_active(current_view);
         let latched_button = match latched_view {
             LatchedState::Not => false,
             LatchedState::FromView(view) => !action.has_locked_appearance_from(view),
         };
-        match (active_mod, active_view, latched_button) {
-            // Modifiers don't latch.
-            (true, _, _) => LockedStyle::Locked,
-            (false, true, false) => LockedStyle::Locked,
-            (false, true, true) => LockedStyle::Latched,
-            _ => LockedStyle::Free,
+
+        match action {
+            Action::LatchingModifier(_) => match (active_mod) {
+                true => LockedStyle::Latched,
+                false => LockedStyle::Free,
+            },
+            _ => match (active_mod, active_view, latched_button) {
+                // Modifiers don't latch.
+                (true, _, _) => LockedStyle::Locked,
+                (false, true, false) => LockedStyle::Locked,
+                (false, true, true) => LockedStyle::Latched,
+                _ => LockedStyle::Free,
+            },
         }
     }
 }

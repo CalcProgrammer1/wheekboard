@@ -25,7 +25,7 @@ use std::ffi::CString;
 use std::fmt;
 use std::vec::Vec;
 
-use crate::action::Action;
+use crate::action::{ Action, Modifier };
 use crate::actors;
 use crate::drawing;
 use crate::float_ord::FloatOrd;
@@ -677,6 +677,13 @@ pub enum LatchedState {
 /// Associates the state of a layout with its definition.
 /// Contains everything necessary to present this layout to the user
 /// and to determine its reactions to inputs.
+/// Two-state for LatchingModifier actions: Off → Latched → Off (unlatches on next keypress)
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LatchingState {
+    Not,
+    Latched,
+}
+
 pub struct Layout {
     pub state: LayoutState,
     pub shape: LayoutData,
@@ -748,6 +755,9 @@ pub struct LayoutState {
     /// Latched/locked appearance is derived from current view
     /// and button metadata.
     pub active_buttons: ActiveButtons,
+
+    /// Tracks the latched/locked state of modifiers driven by LatchingModifier actions.
+    pub latching_states: HashMap<Modifier, LatchingState>,
 }
 
 /// A builder structure for picking up layout data from storage
@@ -889,6 +899,7 @@ impl Layout {
                 current_view: "base".to_owned(),
                 view_latched: LatchedState::Not,
                 active_buttons: ActiveButtons(HashMap::new()),
+                latching_states: HashMap::new(),
             },
         }
     }
@@ -1163,7 +1174,40 @@ mod seat {
     ) {
         // Send messages
         handle_press_key_cleaner(&layout.shape, submission, time, button_pos);
-    
+
+        // Handle LatchingModifier: enter latched on first press, unlatch on any subsequent keypress
+        let current_action = layout.shape.get_button(button_pos).unwrap().action.clone();
+        match current_action {
+            Action::LatchingModifier(modifier) => {
+                let current_state = layout.state.latching_states
+                    .get(&modifier)
+                    .copied()
+                    .unwrap_or(LatchingState::Not);
+                match current_state {
+                    LatchingState::Not => {
+                        // First press: enter latched state
+                        submission.handle_add_modifier(button_pos.into(), modifier, time);
+                        layout.state.latching_states.insert(modifier, LatchingState::Latched);
+                    }
+                    LatchingState::Latched => {
+                        // Same modifier button pressed again: toggle off
+                        submission.handle_drop_modifier(button_pos.into(), modifier, time);
+                        layout.state.latching_states.insert(modifier, LatchingState::Not);
+                    }
+                }
+            }
+            _ => {
+                // Any other key pressed: unlatch all latched modifiers
+                // (keypress is already processed with modifier active via handle_press_key_cleaner above)
+                for (modifier, state) in layout.state.latching_states.iter_mut() {
+                    if *state == LatchingState::Latched {
+                        submission.handle_drop_modifier(button_pos.into(), *modifier, time);
+                        *state = LatchingState::Not;
+                    }
+                }
+            }
+        }
+
         // Update state
         let find = layout.state.active_buttons.get(button_pos);
         if let KeyState { pressed: PressType::Pressed } = find {
@@ -1366,6 +1410,7 @@ mod test {
                 current_view: "base".into(),
                 view_latched: LatchedState::Not,
                 active_buttons: ActiveButtons(HashMap::new()),
+                latching_states: HashMap::new(),
             },
             shape: LayoutData {
                 keymaps: Vec::new(),
@@ -1446,6 +1491,7 @@ mod test {
                 current_view: "base".into(),
                 view_latched: LatchedState::Not,
                 active_buttons: ActiveButtons(HashMap::new()),
+                latching_states: HashMap::new(),
             },
             shape: LayoutData {
                 keymaps: Vec::new(),
@@ -1517,6 +1563,7 @@ mod test {
                 current_view: "base".into(),
                 view_latched: LatchedState::Not,
                 active_buttons: ActiveButtons(HashMap::new()),
+                latching_states: HashMap::new(),
             },
             shape: LayoutData {
                 keymaps: Vec::new(),
