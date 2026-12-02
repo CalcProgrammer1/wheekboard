@@ -113,6 +113,9 @@ eek_gtk_keyboard_real_draw (GtkWidget *self,
                     priv->keyboard,
                     pcontext);
 
+        /* Set the keyboard widget so we can redraw when theme changes */
+        eek_renderer_set_keyboard_widget(priv->renderer, GTK_WIDGET(self));
+
         set_allocation_size (keyboard, priv->keyboard->layout,
             allocation.width, allocation.height);
         eek_renderer_set_scale_factor (priv->renderer,
@@ -468,4 +471,12 @@ eek_gtk_keyboard_emit_feedback (EekGtkKeyboard *self)
 #else
     (void)self;
 #endif
+}
+
+EekRenderer *
+eek_gtk_keyboard_get_renderer (EekGtkKeyboard *self)
+{
+    g_return_val_if_fail (EEK_IS_GTK_KEYBOARD (self), NULL);
+    EekGtkKeyboardPrivate *priv = eek_gtk_keyboard_get_instance_private (self);
+    return priv->renderer;
 }

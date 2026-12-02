@@ -23,6 +23,7 @@
 #include <math.h>
 #include <string.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
+#include <gio/gio.h>
 
 #include "eek-keyboard.h"
 #include "eek-renderer.h"
@@ -258,6 +259,10 @@ eek_renderer_free (EekRenderer        *self)
     g_object_unref(self->view_context);
     g_object_unref(self->button_context);
     g_clear_signal_handler (&self->theme_name_id, gtk_settings_get_default());
+    if (self->theme_settings) {
+      g_signal_handler_disconnect (self->theme_settings, self->theme_settings_id);
+      g_object_unref (self->theme_settings);
+    }
 
     // this is where renderer-specific surfaces would be released
 
@@ -319,10 +324,20 @@ on_gtk_theme_name_changed (GtkSettings *settings, gpointer foo, EekRenderer *sel
                                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
 }
 
+static void
+on_theme_settings_changed (GSettings *settings, gchar *key, EekRenderer *self)
+{
+    g_debug ("GSettings changed signal received, key: %s", key ? key : "NULL");
+    if (key && g_strcmp0(key, "theme") == 0) {
+        g_debug ("Theme setting changed to %s", g_settings_get_string(settings, "theme"));
+        squeek_reload_theme_style(self);
+    }
+}
 
 static void
 renderer_init (EekRenderer *self)
 {
+    g_debug ("Initializing renderer");
     self->pcontext = NULL;
     self->scale_factor = 1;
 
@@ -334,6 +349,59 @@ renderer_init (EekRenderer *self)
                                             G_CALLBACK (on_gtk_theme_name_changed), self);
 
     self->css_provider = squeek_load_style();
+
+    /* Initialize GSettings for theme tracking */
+    self->theme_settings = g_settings_new ("com.gitlab.CalcProgrammer1.Wheekboard");
+    if (!self->theme_settings) {
+        g_warning ("Failed to create GSettings for com.gitlab.CalcProgrammer1.Wheekboard");
+        self->theme_settings_id = 0;
+    } else {
+        g_debug ("Created GSettings object: %p", self->theme_settings);
+        self->theme_settings_id = g_signal_connect (self->theme_settings, "changed",
+                                                     G_CALLBACK (on_theme_settings_changed), self);
+        g_debug ("Connected theme_settings signal handler with id: %u", self->theme_settings_id);
+        g_debug ("Initial theme: %s", g_settings_get_string(self->theme_settings, "theme"));
+    }
+}
+
+/// Reload the style for a keyboard renderer when theme changes.
+/// Called from Rust when the theme GSetting changes.
+void squeek_reload_theme_style(EekRenderer *self)
+{
+    g_debug ("squeek_reload_theme_style called, renderer: %p", self);
+    if (!self || !self->css_provider) {
+        g_debug ("Renderer or css_provider is NULL");
+        return;
+    }
+
+    g_debug ("Reloading theme style");
+
+    gtk_style_context_remove_provider_for_screen (gdk_screen_get_default (),
+                                                  GTK_STYLE_PROVIDER (self->css_provider));
+    gtk_style_context_remove_provider (self->button_context,
+                                       GTK_STYLE_PROVIDER(self->css_provider));
+    gtk_style_context_remove_provider (self->view_context,
+                                       GTK_STYLE_PROVIDER(self->css_provider));
+
+    GtkCssProvider *new_provider = squeek_load_style();
+    if (new_provider) {
+        g_set_object (&self->css_provider, new_provider);
+        gtk_style_context_add_provider_for_screen (gdk_screen_get_default (),
+                                                 GTK_STYLE_PROVIDER (self->css_provider),
+                                                 GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+        gtk_style_context_add_provider (self->button_context,
+                                        GTK_STYLE_PROVIDER(self->css_provider),
+                                        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+        gtk_style_context_add_provider (self->view_context,
+                                        GTK_STYLE_PROVIDER(self->css_provider),
+                                        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+        g_debug ("Theme reloaded successfully");
+
+        /* Queue a redraw of the keyboard widget */
+        if (self->keyboard_widget) {
+            gtk_widget_queue_draw(self->keyboard_widget);
+        }
+    }
 }
 
 EekRenderer *
@@ -446,6 +514,14 @@ void
 eek_renderer_set_scale_factor (EekRenderer *renderer, gint scale)
 {
     renderer->scale_factor = scale;
+}
+
+void
+eek_renderer_set_keyboard_widget (EekRenderer *self, GtkWidget *widget)
+{
+    if (self) {
+        self->keyboard_widget = widget;
+    }
 }
 
 /// Rust interface.

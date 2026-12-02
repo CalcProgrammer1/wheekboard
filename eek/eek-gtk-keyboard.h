@@ -51,6 +51,7 @@ struct _EekGtkKeyboardClass
 };
 
 GtkWidget *eek_gtk_keyboard_new       (EekboardContextService *eekservice, struct submission *submission, struct squeek_state_manager *state_manager, struct squeek_popover *popover);
+EekRenderer *eek_gtk_keyboard_get_renderer (EekGtkKeyboard *self);
 void       eek_gtk_keyboard_emit_feedback (EekGtkKeyboard *self);
 
 G_END_DECLS

@@ -65,6 +65,16 @@ pub mod c {
         pub fn eek_gtk_keyboard_emit_feedback(
             keyboard: EekGtkKeyboard,
         );
+
+        #[allow(improper_ctypes)]
+        pub fn eek_gtk_keyboard_get_renderer(
+            keyboard: EekGtkKeyboard,
+        ) -> *mut c_void;
+
+        #[allow(improper_ctypes)]
+        pub fn squeek_reload_theme_style(
+            renderer: *mut c_void,
+        );
     }
 
     /// Defined in eek-types.h

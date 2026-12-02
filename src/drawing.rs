@@ -272,6 +272,17 @@ pub fn queue_redraw(keyboard: EekGtkKeyboard) {
     widget.queue_draw();
 }
 
+pub fn reload_theme(keyboard: EekGtkKeyboard) {
+    let renderer = unsafe {
+        crate::layout::c::eek_gtk_keyboard_get_renderer(keyboard)
+    };
+    if !renderer.is_null() {
+        unsafe {
+            crate::layout::c::squeek_reload_theme_style(renderer);
+        }
+    }
+}
+
 #[cfg(test)]
 mod test {
     use super::*;

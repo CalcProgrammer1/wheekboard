@@ -265,3 +265,9 @@ panel_manager_set_output(struct panel_manager *self, struct wl_output *output)
 {
     self->current_output = output;
 }
+
+GtkWidget *
+panel_manager_get_widget(struct panel_manager *self)
+{
+    return self->widget;
+}

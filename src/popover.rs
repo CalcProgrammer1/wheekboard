@@ -365,6 +365,19 @@ pub fn open_settings_dialog() {
         grid.attach(&combo, 1, row, 1, 1);
         row += 1;
     }
+    // theme
+    {
+        let label = gtk::Label::new(Some("Keyboard theme"));
+        label.set_halign(gtk::Align::Start);
+        grid.attach(&label, 0, row, 1, 1);
+        let combo = gtk::ComboBoxText::new();
+        for v in ["System", "Steam", "Light", "Dark"].iter() {
+            combo.append(Some(v), v);
+        }
+        settings.bind("theme", &combo, "active-id").build();
+        grid.attach(&combo, 1, row, 1, 1);
+        row += 1;
+    }
 
     dialog.connect_response(|d, _| {
         unsafe { d.destroy(); }
