@@ -37,6 +37,8 @@ pub enum Action {
         /// Should take on *locked* appearance whenever latch comes back to those views.
         looks_locked_from: Vec<View>,
     },
+    /// Toggle a modifier latch/lock without changing the current view
+    LatchingModifier(Modifier),
     /// Hold this modifier for as long as the button is pressed
     ApplyModifier(Modifier),
     /// Submit some text
@@ -73,6 +75,7 @@ impl Action {
         match self {
             Action::SetView(view) => view == view_name,
             Action::LockView { lock, unlock: _, latches: _, looks_locked_from: _ } => lock == view_name,
+            Action::LatchingModifier(_) => false,
             _ => false,
         }
     }
