@@ -240,17 +240,20 @@ fn with_button_context<R, F: FnOnce(&c::GtkStyleContext) -> R>(
             CStr::from_bytes_with_nul_unchecked(b"latched\0").as_ptr()
         },
     };
-    
+
+    // Use keysym as CSS name if available, otherwise use button name
+    let css_name_ptr = button.css_name.as_ptr();
+
     let ctx = unsafe {
         c::eek_get_style_context_for_button(
             renderer,
-            button.name.as_ptr(),
+            css_name_ptr,
             outline_name_c,
             locked_class_c,
             pressed as u64,
         )
     };
-    
+
     let r = operation(&ctx);
 
     unsafe {

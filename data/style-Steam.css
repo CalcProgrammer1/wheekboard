@@ -1,0 +1,189 @@
+/* Steam-style keyboard theme - Steam Deck/SteamOS aesthetic */
+
+/* Import common.css first so our styles can override */
+@import url("resource:///sm/puri/squeekboard/common.css");
+
+/* Steam OSK background - dark gray */
+sq_view {
+    background-color: #1B2838;
+}
+
+/* Steam-style keys - square edges with wider spacing */
+sq_button {
+    border-radius: 0px;
+    margin: 4px;
+    color: #ffffff;
+    background: #0E141B;
+}
+
+sq_button:active {
+    background: #47BFFF;
+}
+
+/* Latched state - slightly brighter blue when active modifier */
+sq_button.latched {
+    background: #3A557F;
+    color: #ffffff;
+}
+
+/* Locked state - muted gray */
+sq_button.locked {
+    background: #5A5A5A;
+    color: #ffffff;
+}
+
+/* Group separator lines (emoji, character groups) */
+sq_button.emoji-group,
+sq_button.character-group {
+    background: #0E141B;
+}
+
+sq_button.emoji-group:active,
+sq_button.character-group:active {
+    background: #47BFFF;
+}
+
+/* Steam Deck uses black for modifier keys (Shift, Ctrl, Alt, etc.) */
+/* Primary modifier keys */
+#Ctrl,
+#Alt,
+#Shift,
+#Fn,
+#Meta,
+#Super,
+#Hyper,
+#Mode_switch {
+    background: #000000;
+    color: #ffffff;
+}
+
+#Ctrl:active,
+#Alt:active,
+#Shift:active,
+#Fn:active,
+#Meta:active,
+#Super:active,
+#Hyper:active,
+#Mode_switch:active {
+    background: #47BFFF;
+}
+
+/* Modifier keys styled by keysym (when button name differs from keysym) */
+#Escape,       /* Esc key - keysym is Escape */
+#Delete,       /* Del key - keysym is Delete */
+#Page_Up,      /* PgUp key - keysym is Page_Up */
+#Page_Down,    /* PgDn key - keysym is Page_Down */
+#Tab,          /* Tab key */
+#Up,           /* Up arrow */
+#Down,         /* Down arrow */
+#Left,         /* Left arrow */
+#Right,        /* Right arrow */
+#Home,         /* Home key */
+#End,          /* End key */
+#preferences,  /* Settings key */
+#show_upper,   /* Shift symbol button */
+#Return {      /* Enter/Return key - treated as modifier-like */
+    background: #000000;
+    color: #ffffff;
+}
+
+#Escape:active,
+#Delete:active,
+#Page_Up:active,
+#Page_Down:active,
+#Tab:active,
+#Up:active,
+#Down:active,
+#Left:active,
+#Right:active,
+#Home:active,
+#End:active,
+#preferences:active,
+#show_upper:active,
+#Return:active {
+    background: #47BFFF;
+}
+
+/* Function keys - also use modifier color */
+#F1,
+#F2,
+#F3,
+#F4,
+#F5,
+#F6,
+#F7,
+#F8,
+#F9,
+#F10,
+#F11,
+#F12 {
+    background: #000000;
+    color: #ffffff;
+}
+
+#F1:active,
+#F2:active,
+#F3:active,
+#F4:active,
+#F5:active,
+#F6:active,
+#F7:active,
+#F8:active,
+#F9:active,
+#F10:active,
+#F11:active,
+#F12:active {
+    background: #47BFFF;
+}
+
+/* Spacebar - follows alphanumeric keys */
+#space {
+    background: #0E141B;
+}
+
+#space:active {
+    background: #47BFFF;
+}
+
+/* Placeholder keys (empty space) - transparent with no border */
+sq_button.placeholder,
+sq_button.placeholder-2 {
+    background: transparent;
+    box-shadow: none;
+}
+
+sq_button.placeholder:active,
+sq_button.placeholder-2:active {
+    background: transparent;
+}
+
+/* Wide keys */
+sq_button.wide {
+    background: #0E141B;
+}
+
+sq_button.wide:active {
+    background: #47BFFF;
+}
+
+/* Alt line keys */
+sq_button.altline {
+    background: #0E141B;
+}
+
+sq_button.altline:active {
+    background: #47BFFF;
+}
+
+/* Special key variants */
+sq_button.special,
+sq_button.special-2,
+sq_button.special-3 {
+    background: #000000;
+}
+
+sq_button.special:active,
+sq_button.special-2:active,
+sq_button.special-3:active {
+    background: #47BFFF;
+}

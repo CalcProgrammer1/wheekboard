@@ -460,6 +460,8 @@ pub struct Button {
     pub keycodes: Vec<KeyCode>,
     /// Static description of what the key does when pressed or released
     pub action: Action,
+    /// CSS name for styling (uses keysym if available, otherwise button name)
+    pub css_name: CString,
 }
 
 impl Button {
@@ -1281,9 +1283,10 @@ mod test {
             name: CString::new(name.clone()).unwrap(),
             size: Size { width: 0f64, height: 0f64 },
             outline_name: CString::new("test").unwrap(),
-            label: Label::Text(CString::new(name).unwrap()),
+            label: Label::Text(CString::new(name.clone()).unwrap()),
             action: Action::SetView("default".into()),
             keycodes: Vec::new(),
+            css_name: CString::new(name).unwrap(),
         }
     }
 
