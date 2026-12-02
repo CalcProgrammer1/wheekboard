@@ -41,6 +41,12 @@ typedef struct EekRenderer
     gchar *extra_style; // owned
     // Theme name change signal handler id
     gulong theme_name_id;
+    // GSettings for theme tracking
+    GSettings *theme_settings; // owned
+    // Theme settings signal handler id
+    guint theme_settings_id;
+    // Keyboard widget for triggering redraw
+    GtkWidget *keyboard_widget; // unowned reference
 
     // Mutable state
     gint scale_factor; /* the outputs scale factor */
@@ -60,6 +66,9 @@ struct render_geometry {
 GType            eek_renderer_get_type         (void) G_GNUC_CONST;
 EekRenderer     *eek_renderer_new              (Layout     *keyboard,
                                                 PangoContext    *pcontext);
+
+void             eek_renderer_set_keyboard_widget (EekRenderer *renderer,
+                                                    GtkWidget   *widget);
 void             eek_renderer_set_scale_factor (EekRenderer     *renderer,
                                                 gint             scale);
 

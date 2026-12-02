@@ -393,6 +393,7 @@ main (int argc, char **argv)
     static gdouble scale_in_vertical = -1.0;
     static gboolean fit_panel = FALSE;
     static char *preferred_display = NULL;
+    static char *theme = NULL;
     static gboolean debug_enabled = FALSE;
     const GOptionEntry options [] = {
         { "backend", 'b', 0, G_OPTION_ARG_STRING, &backend, "input backend (wayland_v1, wayland_v2, uinput)", "BACKEND" },
@@ -402,6 +403,7 @@ main (int argc, char **argv)
         { "scale-vertical", 'v', 0, G_OPTION_ARG_DOUBLE, &scale_in_vertical, "Percentage of screen height for keyboard height in portrait orientation", "PERCENT" },
         { "fit-panel", 'p', 0, G_OPTION_ARG_NONE, &fit_panel, "Set layout-shape-changes-to-fit-panel to true", NULL },
         { "preferred-display", 0, 0, G_OPTION_ARG_STRING, &preferred_display, "Preferred display for the keyboard (name or index)", "DISPLAY" },
+        { "theme", 't', 0, G_OPTION_ARG_STRING, &theme, "Keyboard theme (name)", "THEME" },
         { NULL, 0, 0, G_OPTION_ARG_NONE, NULL, NULL, NULL }
     };
     opt_context = g_option_context_new ("- A on screen keyboard");
@@ -418,7 +420,7 @@ main (int argc, char **argv)
     }
 
     if (scale_in_horizontal >= 0.0 || scale_in_vertical >= 0.0 ||
-        fit_panel || preferred_display) {
+        fit_panel || preferred_display || theme) {
         settings = g_settings_new ("com.gitlab.CalcProgrammer1.Wheekboard");
     }
 
@@ -448,6 +450,11 @@ main (int argc, char **argv)
     if (preferred_display) {
         g_settings_set_string (settings, "preferred-display", preferred_display);
         g_free (preferred_display);
+    }
+    // Set theme from command line if provided
+    if (theme) {
+        g_settings_set_string (settings, "theme", theme);
+        g_free (theme);
     }
     if (settings) {
         g_settings_sync ();

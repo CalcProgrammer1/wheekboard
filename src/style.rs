@@ -22,6 +22,7 @@ use std::env;
 use crate::logging;
 
 use glib::prelude::ObjectExt;
+use gio::prelude::SettingsExt;
 use crate::logging::Warn;
 
 /// Gathers stuff defined in C or called by C
@@ -40,11 +41,11 @@ pub mod c {
     pub extern "C"
     fn squeek_load_style() -> *const gtk_sys::GtkCssProvider {
         unsafe { gtk::set_initialized() };
-        
+
         let theme = gtk::Settings::default();
-        
+
         let theme = theme.map(|settings| get_theme_name(&settings));
-        
+
         let css_name = path_from_theme(theme);
 
         let resource_name = if gio::resources_get_info(
@@ -73,6 +74,35 @@ struct GtkTheme {
 /// Gets theme as determined by the toolkit
 /// Ported from GTK's gtksettings.c
 fn get_theme_name(settings: &gtk::Settings) -> GtkTheme {
+    // First check the squeekboard theme setting
+    let mut error_handler = logging::Print{};
+    let squeekboard_settings = gio::SettingsSchemaSource::default()
+        .or_warn(
+            &mut error_handler,
+            logging::Problem::Surprise,
+            "No gsettings schemas installed.",
+        )
+        .and_then(|sss| 
+            sss.lookup("com.gitlab.CalcProgrammer1.Wheekboard", true)
+                .or_warn(
+                    &mut error_handler,
+                    logging::Problem::Surprise,
+                    "Gsettings schema com.gitlab.CalcProgrammer1.Wheekboard not installed",
+                )
+        )
+        .map(|_sschema| gio::Settings::new("com.gitlab.CalcProgrammer1.Wheekboard"));
+
+    if let Some(settings_obj) = squeekboard_settings {
+        let theme_setting = settings_obj.string("theme");
+        match theme_setting.as_str() {
+            "Steam" => return GtkTheme { name: "Steam".into(), variant: None },
+            "Light" => return GtkTheme { name: "light".into(), variant: None },
+            "Dark" => return GtkTheme { name: "dark".into(), variant: None },
+            "System" => {}, // Fall through to default behavior
+            _ => {},
+        }
+    }
+
     let env_theme = env::var("GTK_THEME")
         .map(|theme| {
             let mut parts = theme.splitn(2, ":");

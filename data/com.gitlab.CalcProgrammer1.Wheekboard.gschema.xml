@@ -64,6 +64,21 @@
         forces the panel to stay visible, and "Hide" forces it to stay hidden.
       </description>
     </key>
+    <key name='theme' type='s'>
+      <choices>
+        <choice value='System'/>
+        <choice value='Light'/>
+        <choice value='Dark'/>
+        <choice value='Steam'/>
+      </choices>
+      <default>'System'</default>
+      <summary>Keyboard theme</summary>
+      <description>
+        The theme to use for the keyboard. "System" (the default) uses the
+        GTK theme setting. "Light" uses a light theme, "Dark" uses a dark theme,
+        and "Steam" uses the Steam Deck aesthetic theme.
+      </description>
+    </key>
   </schema>
 </schemalist>
 

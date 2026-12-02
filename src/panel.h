@@ -32,3 +32,4 @@ struct panel_manager {
 struct panel_manager panel_manager_new(EekboardContextService *state, struct submission *submission, struct squeek_state_manager *state_manager, struct squeek_popover *popover);
 
 void panel_manager_set_output(struct panel_manager *self, struct wl_output *output);
+GtkWidget *panel_manager_get_widget(struct panel_manager *self);
