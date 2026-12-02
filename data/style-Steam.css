@@ -5,7 +5,7 @@
 
 /* Steam OSK background - dark gray */
 sq_view {
-    background-color: #1B2838;
+    background-color: #23262E;
 }
 
 /* Steam-style keys - square edges with wider spacing */
@@ -22,13 +22,13 @@ sq_button:active {
 
 /* Latched state - slightly brighter blue when active modifier */
 sq_button.latched {
-    background: #3A557F;
+    background: #23262E;
     color: #ffffff;
 }
 
 /* Locked state - muted gray */
 sq_button.locked {
-    background: #5A5A5A;
+    background: #1A9FFF;
     color: #ffffff;
 }
 
@@ -66,6 +66,30 @@ sq_button.character-group:active {
 #Hyper:active,
 #Mode_switch:active {
     background: #47BFFF;
+}
+
+#Ctrl.latched,
+#Alt.latched,
+#Shift.latched,
+#Fn.latched,
+#Meta.latched,
+#Super.latched,
+#Hyper.latched,
+#Mode_switch.latched {
+    background: #23262E;
+    color: #ffffff;
+}
+
+#Ctrl.locked,
+#Alt.locked,
+#Shift.locked,
+#Fn.locked,
+#Meta.locked,
+#Super.locked,
+#Hyper.locked,
+#Mode_switch.locked {
+    background: #1A9FFF;
+    color: #ffffff;
 }
 
 /* Modifier keys styled by keysym (when button name differs from keysym) */
