@@ -30,6 +30,7 @@ add_project_arguments(
     '-Wredundant-decls',
     '-Wstrict-prototypes',
     '-Wunused',
+    '-Wno-cpp',
   ],
   language: 'c'
 )
