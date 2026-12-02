@@ -4,6 +4,7 @@
    <file compressed="true">common.css</file>
    <file compressed="true">style.css</file>
    <file compressed="true">style-Adwaita:dark.css</file>
+   <file compressed="true">style-Steam.css</file>
    <file compressed="true" preprocess="xml-stripblanks">popover.ui</file>
    <file>icons/key-enter.svg</file>
    <file>icons/key-shift.svg</file>

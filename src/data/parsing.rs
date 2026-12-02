@@ -507,6 +507,14 @@ fn create_button<H: logging::Handler>(
             "No default outline defined! Using 1x1!",
         ).unwrap_or(Outline { width: 1f64, height: 1f64 });
 
+    // Compute CSS name from keysym if available
+    let css_name = match &data.action {
+        action::Action::Submit { keys, .. } if !keys.is_empty() => {
+            CString::new(keys[0].0.clone()).unwrap_or_else(|_| cname.clone())
+        }
+        _ => cname.clone(),
+    };
+
     layout::Button {
         name: cname,
         outline_name: CString::new(outline_name).expect("Bad outline"),
@@ -518,6 +526,7 @@ fn create_button<H: logging::Handler>(
         label: label,
         action: data.action,
         keycodes: data.keycodes,
+        css_name,
     }
 }
 
