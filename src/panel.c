@@ -20,6 +20,10 @@ on_destroy (struct panel_manager *self, GtkWidget *widget)
     // Called when the window is destroyed
     // Clear the window pointer to prevent dangling pointer access
     self->window = NULL;
+    // The keyboard widget is a child of this window, so GTK destroys it
+    // together with the window.  Clear our pointer as well so we don't keep
+    // a dangling reference to a freed widget.
+    self->widget = NULL;
 }
 
 
