@@ -146,7 +146,7 @@ impl LockedStyle {
     fn from_action(
         action: &Action,
         mods: &HashSet<Modifier>,
-        latching_states: &HashMap<Modifier, LatchingState>,
+        latching_states: &HashMap<Modifier, (ButtonPosition, LatchingState)>,
         latched_view: &LatchedState,
         current_view: &str,
     ) -> LockedStyle {
@@ -164,7 +164,7 @@ impl LockedStyle {
 
         match action {
             Action::LatchingModifier(m) => match latching_states.get(m) {
-                Some(LatchingState::Locked) => LockedStyle::Locked,
+                Some((_, LatchingState::Locked)) => LockedStyle::Locked,
                 _ => match active_mod {
                     true => LockedStyle::Latched,
                     false => LockedStyle::Free,
