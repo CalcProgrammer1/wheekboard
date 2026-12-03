@@ -57,7 +57,7 @@ typedef struct _EekGtkKeyboardPrivate
 
     Layout *keyboard; // unowned reference; it's kept in server-context
 
-    GdkEventSequence *sequence; // unowned reference
+    GHashTable *touch_sequences; // maps GdkEventSequence* to guint touch_seq
 #ifdef HAVE_LIBFEEDBACK
     LfbEvent *event;
 #endif
@@ -161,7 +161,8 @@ on_event_triggered (LfbEvent      *event,
 #endif
 
 static void depress(EekGtkKeyboard *self,
-                    gdouble x, gdouble y, guint32 time)
+                    gdouble x, gdouble y, guint32 time,
+                    guint touch_seq)
 {
     EekGtkKeyboardPrivate *priv = eek_gtk_keyboard_get_instance_private (self);
     if (!priv->keyboard) {
@@ -169,11 +170,13 @@ static void depress(EekGtkKeyboard *self,
     }
     squeek_layout_depress(priv->keyboard->layout,
                           priv->submission,
-                          x, y, priv->render_geometry.widget_to_layout, time, self);
+                          x, y, priv->render_geometry.widget_to_layout, time, self,
+                          touch_seq);
 }
 
 static void drag(EekGtkKeyboard *self,
-                 gdouble x, gdouble y, guint32 time)
+                 gdouble x, gdouble y, guint32 time,
+                 guint touch_seq)
 {
     EekGtkKeyboardPrivate *priv = eek_gtk_keyboard_get_instance_private (self);
     if (!priv->keyboard) {
@@ -182,10 +185,11 @@ static void drag(EekGtkKeyboard *self,
     squeek_layout_drag(eekboard_context_service_get_keyboard(priv->eekboard_context)->layout,
                        priv->submission,
                        x, y, priv->render_geometry.widget_to_layout, time,
-                       priv->popover, priv->state_manager, self);
+                       priv->popover, priv->state_manager, self,
+                       touch_seq);
 }
 
-static void release(EekGtkKeyboard *self, guint32 time)
+static void release(EekGtkKeyboard *self, guint32 time, guint touch_seq)
 {
     EekGtkKeyboardPrivate *priv = eek_gtk_keyboard_get_instance_private (self);
     if (!priv->keyboard) {
@@ -193,7 +197,14 @@ static void release(EekGtkKeyboard *self, guint32 time)
     }
     squeek_layout_release(eekboard_context_service_get_keyboard(priv->eekboard_context)->layout,
                           priv->submission, priv->render_geometry.widget_to_layout, time,
-                          priv->popover, priv->state_manager, self);
+                          priv->popover, priv->state_manager, self,
+                          touch_seq);
+}
+
+/* Release all buttons (for mouse events) */
+static void release_all(EekGtkKeyboard *self, guint32 time)
+{
+    release(self, time, 0);
 }
 
 static gboolean
@@ -201,7 +212,7 @@ eek_gtk_keyboard_real_button_press_event (GtkWidget      *self,
                                           GdkEventButton *event)
 {
     if (event->type == GDK_BUTTON_PRESS && event->button == 1) {
-        depress(EEK_GTK_KEYBOARD(self), event->x, event->y, event->time);
+        depress(EEK_GTK_KEYBOARD(self), event->x, event->y, event->time, 0);
     }
     return TRUE;
 }
@@ -213,7 +224,7 @@ eek_gtk_keyboard_real_button_release_event (GtkWidget      *self,
 {
     if (event->type == GDK_BUTTON_RELEASE && event->button == 1) {
         // TODO: can the event have different coords than the previous move event?
-        release(EEK_GTK_KEYBOARD(self), event->time);
+        release_all(EEK_GTK_KEYBOARD(self), event->time);
     }
     return TRUE;
 }
@@ -224,7 +235,7 @@ eek_gtk_keyboard_leave_event (GtkWidget      *self,
 {
     if (event->type == GDK_LEAVE_NOTIFY) {
         // TODO: can the event have different coords than the previous move event?
-        release(EEK_GTK_KEYBOARD(self), event->time);
+        release_all(EEK_GTK_KEYBOARD(self), event->time);
     }
     return TRUE;
 }
@@ -235,12 +246,32 @@ eek_gtk_keyboard_real_motion_notify_event (GtkWidget      *self,
                                            GdkEventMotion *event)
 {
     if (event->state & GDK_BUTTON1_MASK) {
-        drag(EEK_GTK_KEYBOARD(self), event->x, event->y, event->time);
+        drag(EEK_GTK_KEYBOARD(self), event->x, event->y, event->time, 0);
     }
     return TRUE;
 }
 
-// Only one touch stream at a time allowed. Others will be completely ignored.
+static int touch_seq_counter = 0;
+
+/* Get or create a touch sequence ID for this GdkEventSequence */
+static guint get_touch_seq(EekGtkKeyboardPrivate *priv, GdkEventSequence *gdk_seq)
+{
+    guint existing = (guint)(guintptr)g_hash_table_lookup(priv->touch_sequences, gdk_seq);
+    if (existing != 0) {
+        return existing;
+    }
+    
+    touch_seq_counter++;
+    g_hash_table_insert(priv->touch_sequences, gdk_seq, GUINT_TO_POINTER(touch_seq_counter));
+    return touch_seq_counter;
+}
+
+/* Remove a touch sequence from the hash table */
+static void remove_touch_seq(EekGtkKeyboardPrivate *priv, GdkEventSequence *gdk_seq)
+{
+    g_hash_table_remove(priv->touch_sequences, gdk_seq);
+}
+
 static gboolean
 handle_touch_event (GtkWidget     *widget,
                     GdkEventTouch *event)
@@ -248,27 +279,20 @@ handle_touch_event (GtkWidget     *widget,
     EekGtkKeyboard        *self = EEK_GTK_KEYBOARD (widget);
     EekGtkKeyboardPrivate *priv = eek_gtk_keyboard_get_instance_private (self);
 
-    /* For each new touch, release the previous one and record the new event
-       sequence. */
     if (event->type == GDK_TOUCH_BEGIN) {
-        release(self, event->time);
-        priv->sequence = event->sequence;
-        depress(self, event->x, event->y, event->time);
+        guint touch_seq = get_touch_seq(priv, event->sequence);
+        depress(self, event->x, event->y, event->time, touch_seq);
         return TRUE;
     }
 
-    /* Only allow the latest touch point to be dragged. */
-    if (event->type == GDK_TOUCH_UPDATE && event->sequence == priv->sequence) {
-        drag(self, event->x, event->y, event->time);
+    if (event->type == GDK_TOUCH_UPDATE) {
+        guint touch_seq = get_touch_seq(priv, event->sequence);
+        drag(self, event->x, event->y, event->time, touch_seq);
     }
     else if (event->type == GDK_TOUCH_END || event->type == GDK_TOUCH_CANCEL) {
-        // TODO: can the event have different coords than the previous update event?
-        /* Only respond to the release of the latest touch point. Previous
-           touches have already been released. */
-        if (event->sequence == priv->sequence) {
-            release(self, event->time);
-            priv->sequence = NULL;
-        }
+        guint touch_seq = get_touch_seq(priv, event->sequence);
+        release(self, event->time, touch_seq);
+        remove_touch_seq(priv, event->sequence);
     }
     return TRUE;
 }
@@ -283,7 +307,8 @@ eek_gtk_keyboard_real_unmap (GtkWidget *self)
         squeek_layout_release_all_only(
             priv->keyboard->layout,
             priv->submission,
-            gdk_event_get_time(NULL));
+            gdk_event_get_time(NULL),
+            0);
     }
 
     GTK_WIDGET_CLASS (eek_gtk_keyboard_parent_class)->unmap (self);
@@ -325,8 +350,14 @@ eek_gtk_keyboard_dispose (GObject *object)
         squeek_layout_release_all_only(
             priv->keyboard->layout,
             priv->submission,
-            gdk_event_get_time(NULL));
+            gdk_event_get_time(NULL),
+            0);
         priv->keyboard = NULL;
+    }
+
+    if (priv->touch_sequences) {
+        g_hash_table_destroy(priv->touch_sequences);
+        priv->touch_sequences = NULL;
     }
 
 #ifdef HAVE_LIBFEEDBACK
@@ -367,8 +398,10 @@ eek_gtk_keyboard_class_init (EekGtkKeyboardClass *klass)
 static void
 eek_gtk_keyboard_init (EekGtkKeyboard *self)
 {
-#ifdef HAVE_LIBFEEDBACK
     EekGtkKeyboardPrivate *priv = eek_gtk_keyboard_get_instance_private (EEK_GTK_KEYBOARD (self));
+    priv->touch_sequences = g_hash_table_new_full(
+        g_direct_hash, g_direct_equal, NULL, NULL);
+#ifdef HAVE_LIBFEEDBACK
     g_autoptr(GError) err = NULL;
 #endif
 

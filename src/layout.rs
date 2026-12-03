@@ -21,6 +21,7 @@ use gdk::prelude::SettingsExt;
 use gio::Settings;
 use std::cmp;
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::ffi::CString;
 use std::fmt;
 use std::vec::Vec;
@@ -233,6 +234,7 @@ pub mod c {
             popover: actors::popover::c::Actor,
             app_state: receiver::c::State,
             ui_keyboard: EekGtkKeyboard,
+            touch_sequence: u32,
         ) {
             let time = Timestamp(time);
             let layout = unsafe { &mut *layout };
@@ -246,21 +248,34 @@ pub mod c {
                 keyboard: ui_keyboard,
             };
 
-            // The list must be copied,
-            // because it will be mutated in the loop
-            let pressed_buttons
-                = layout.state.active_buttons.clone();
-            for (button, _key_state) in pressed_buttons.iter_pressed() {
+            // For multitouch: release only buttons from this touch sequence
+            // If touch_sequence is 0, fall back to old behavior (release all)
+            let buttons_to_release: Vec<ButtonPosition> = if touch_sequence != 0 {
+                layout.state.active_buttons_by_sequence
+                    .get(&touch_sequence)
+                    .map(|b| b.0.iter().map(|(k, _)| k.clone()).collect())
+                    .unwrap_or_default()
+            } else {
+                layout.state.active_buttons
+                    .0.iter()
+                    .map(|(k, _)| k.clone())
+                    .collect()
+            };
+            
+            for button in buttons_to_release {
                 seat::handle_release_key(
                     layout,
                     &mut submission,
                     Some(&ui_backend),
                     time,
                     Some((&popover_state, app_state.clone())),
-                    button,
+                    &button,
                 );
             }
             drawing::queue_redraw(ui_keyboard);
+            
+            // Clean up touch sequence state
+            layout.state.active_buttons_by_sequence.remove(&touch_sequence);
         }
 
         /// Release all buttons but don't redraw
@@ -270,6 +285,7 @@ pub mod c {
             layout: *mut Layout,
             submission: CSubmission,
             time: u32,
+            _touch_sequence: u32,
         ) {
             let layout = unsafe { &mut *layout };
             let submission = submission.clone_ref();
@@ -287,6 +303,8 @@ pub mod c {
                     button,
                 );
             }
+            // Clear touch sequence tracking since we're releasing all
+            layout.state.active_buttons_by_sequence.clear();
         }
 
         #[no_mangle]
@@ -298,6 +316,7 @@ pub mod c {
             widget_to_layout: Transformation,
             time: u32,
             ui_keyboard: EekGtkKeyboard,
+            touch_sequence: u32,
         ) {
             let layout = unsafe { &mut *layout };
             let submission = submission.clone_ref();
@@ -319,6 +338,7 @@ pub mod c {
                     &mut submission,
                     Timestamp(time),
                     &button,
+                    touch_sequence,
                 );
                 // maybe TODO: draw on the display buffer here
                 drawing::queue_redraw(ui_keyboard);
@@ -342,13 +362,12 @@ pub mod c {
             popover: actors::popover::c::Actor,
             app_state: receiver::c::State,
             ui_keyboard: EekGtkKeyboard,
+            touch_sequence: u32,
         ) {
             let time = Timestamp(time);
             let layout = unsafe { &mut *layout };
             let submission = submission.clone_ref();
             let mut submission = submission.borrow_mut();
-            // We only need to query state here, not update.
-            // A copy is enough.
             let popover_state = popover.clone_owned();
             let app_state = app_state.clone_owned();
             let ui_backend = UIBackend {
@@ -359,8 +378,6 @@ pub mod c {
                 Point { x: x_widget, y: y_widget }
             );
 
-            let pressed_buttons = layout.state.active_buttons.clone();
-            let pressed_buttons = pressed_buttons.iter_pressed();
             let button_info = layout.find_index_by_position(point);
 
             if let Some((row, position_in_row)) = button_info {
@@ -369,48 +386,25 @@ pub mod c {
                     row,
                     position_in_row,
                 };
-                let mut found = false;
-                for (button, _key_state) in pressed_buttons {
-                    if button == &current_pos {
-                        found = true;
-                    } else {
-                        seat::handle_release_key(
-                            layout,
-                            &mut submission,
-                            Some(&ui_backend),
-                            time,
-                            Some((&popover_state, app_state.clone())),
-                            button,
-                        );
-                    }
-                }
-                if !found {
-                    let button = ButtonPosition {
-                        view: layout.state.current_view.clone(),
-                        row,
-                        position_in_row,
-                    };
+                
+                // Check if this button is already pressed for this touch sequence.
+                // If so, we're just moving but staying on the same key - don't re-press.
+                let already_pressed = layout.state.active_buttons_by_sequence
+                    .get(&touch_sequence)
+                    .map(|b| b.get(&current_pos).pressed == PressType::Pressed)
+                    .unwrap_or(false);
+                
+                if !already_pressed {
                     seat::handle_press_key(
                         layout,
                         &mut submission,
                         time,
-                        &button,
+                        &current_pos,
+                        touch_sequence,
                     );
-                    // maybe TODO: draw on the display buffer here
                     unsafe {
                         eek_gtk_keyboard_emit_feedback(ui_keyboard);
                     }
-                }
-            } else {
-                for (button, _key_state) in pressed_buttons {
-                    seat::handle_release_key(
-                        layout,
-                        &mut submission,
-                        Some(&ui_backend),
-                        time,
-                        Some((&popover_state, app_state.clone())),
-                        button,
-                    );
                 }
             }
             drawing::queue_redraw(ui_keyboard);
@@ -737,6 +731,12 @@ impl ActiveButtons {
     }
 }
 
+impl Default for ActiveButtons {
+    fn default() -> Self {
+        ActiveButtons(HashMap::new())
+    }
+}
+
 /// Changeable state that can't be derived from the definition of the layout.
 pub struct LayoutState {
     pub current_view: String,
@@ -758,8 +758,22 @@ pub struct LayoutState {
     /// and button metadata.
     pub active_buttons: ActiveButtons,
 
-    /// Tracks the latched/locked state of modifiers driven by LatchingModifier actions.
-    pub latching_states: HashMap<Modifier, LatchingState>,
+    // Tracks modifiers that had a foreign keypress while held (to ensure
+    // the next foreign keypress after release correctly drops the latch).
+    // Populated in handle_press_key's _ => branch when a modifier is held
+    // during a non-LatchingModifier keypress; consumed in handle_release_key.
+    pub used_while_held: HashSet<Modifier>,
+
+    // per-touch tracking: sequence -> pressed buttons for that touch point.
+    // This lets us keep a latched modifier active when a second touch point
+    // (or a subsequent press of the same point) arrives while the modifier key
+    // is still held down.
+    pub active_buttons_by_sequence: HashMap<u32, ActiveButtons>,
+
+    /// Tracks the latched/locked state of modifiers driven by LatchingModifier actions,
+    /// together with the button position that drives each one
+    /// (so we can tell whether the key is still held down via multitouch).
+    pub latching_states: HashMap<Modifier, (ButtonPosition, LatchingState)>,
 }
 
 /// A builder structure for picking up layout data from storage
@@ -901,7 +915,9 @@ impl Layout {
                 current_view: "base".to_owned(),
                 view_latched: LatchedState::Not,
                 active_buttons: ActiveButtons(HashMap::new()),
+                active_buttons_by_sequence: HashMap::new(),
                 latching_states: HashMap::new(),
+                used_while_held: HashSet::new(),
             },
         }
     }
@@ -1129,6 +1145,7 @@ mod seat {
         submission: &mut Submission,
         time: Timestamp,
         button_pos: &ButtonPosition,
+        _touch_seq: u32,
     ) {
         let button = shape.get_button(button_pos).unwrap();
         let action = button.action.clone();
@@ -1173,9 +1190,10 @@ mod seat {
         submission: &mut Submission,
         time: Timestamp,
         button_pos: &ButtonPosition,
+        touch_seq: u32,
     ) {
         // Send messages
-        handle_press_key_cleaner(&layout.shape, submission, time, button_pos);
+        handle_press_key_cleaner(&layout.shape, submission, time, button_pos, touch_seq);
 
         // Handle LatchingModifier:
         // Off → Latched (active for one keypress) → Locked (stays active) → Off
@@ -1184,32 +1202,57 @@ mod seat {
             Action::LatchingModifier(modifier) => {
                 let current_state = layout.state.latching_states
                     .get(&modifier)
-                    .copied()
-                    .unwrap_or(LatchingState::Not);
+                    .cloned()
+                    .unwrap_or((button_pos.clone(), LatchingState::Not));
                 match current_state {
-                    LatchingState::Not => {
+                    (_, LatchingState::Not) => {
                         // First press: enter latched state (active for one keypress)
                         submission.handle_add_modifier(button_pos.into(), modifier, time);
-                        layout.state.latching_states.insert(modifier, LatchingState::Latched);
+                        layout.state.latching_states
+                            .insert(modifier, (button_pos.clone(), LatchingState::Latched));
                     }
-                    LatchingState::Latched => {
+                    (_, LatchingState::Latched) => {
                         // Second press: lock the modifier so it stays active
-                        layout.state.latching_states.insert(modifier, LatchingState::Locked);
+                        layout.state.latching_states
+                            .insert(modifier, (button_pos.clone(), LatchingState::Locked));
                     }
-                    LatchingState::Locked => {
+                    (_, LatchingState::Locked) => {
                         // Third press: unlock and drop the modifier
                         submission.handle_drop_modifier(button_pos.into(), modifier, time);
-                        layout.state.latching_states.insert(modifier, LatchingState::Not);
+                        layout.state.latching_states
+                            .insert(modifier, (button_pos.clone(), LatchingState::Not));
                     }
                 }
             }
             _ => {
-                // Any other key pressed: unlatch latched modifiers.
+                // Any other key pressed: unlatch latched modifiers,
+                // unless their key is still held down (multitouch).
                 // Locked modifiers stay active; only Latched ones are dropped.
                 // (keypress is already processed with modifier active via handle_press_key_cleaner above)
-                for (modifier, state) in layout.state.latching_states.iter_mut() {
-                    if *state == LatchingState::Latched {
-                        submission.handle_drop_modifier(button_pos.into(), *modifier, time);
+                let to_drop: Vec<Modifier> = layout.state.latching_states
+                    .iter()
+                    .filter_map(|(modifier, (pos, state))| {
+                        // Check whether this modifier's key is still held down
+                        // (tracked globally across touch sequences, so holding a modifier
+                        // prevents it from releasing after the first keypress when another key is pressed).
+                        let is_pressed = layout.state.active_buttons
+                            .get(pos)
+                            .pressed == PressType::Pressed;
+                        // Track if a latched or locked modifier was held during this keypress,
+                        // so the release path can drop it once the finger lifts.
+                        if (*state == LatchingState::Latched || *state == LatchingState::Locked) && is_pressed {
+                            layout.state.used_while_held.insert(*modifier);
+                        }
+                        if *state == LatchingState::Latched && !is_pressed {
+                            Some(*modifier)
+                        } else {
+                            None
+                        }
+                    })
+                    .collect();
+                for modifier in to_drop {
+                    submission.handle_drop_modifier(button_pos.into(), modifier, time);
+                    if let Some((_, state)) = layout.state.latching_states.get_mut(&modifier) {
                         *state = LatchingState::Not;
                     }
                 }
@@ -1228,6 +1271,10 @@ mod seat {
                 button_pos.clone(),
                 KeyState { pressed: PressType::Pressed },
             );
+            layout.state.active_buttons_by_sequence
+                .entry(touch_seq)
+                .or_insert_with(|| ActiveButtons(HashMap::new()))
+                .insert(button_pos.clone(), KeyState { pressed: PressType::Pressed });
         }
     }
 
@@ -1322,6 +1369,17 @@ mod seat {
         
         // Apply state changes
         layout.apply_view_transition(&action);
+        
+        // If the released button was a LatchingModifier and it had been used while held,
+        // drop the modifier from submission and reset its state.
+        if let Action::LatchingModifier(modifier) = &action {
+            if layout.state.used_while_held.remove(modifier) {
+                submission.handle_drop_modifier(button_pos.into(), *modifier, time);
+                if let Some((_, state)) = layout.state.latching_states.get_mut(modifier) {
+                    *state = LatchingState::Not;
+                }
+            }
+        }
         
         if let Presence::Missing = layout.state.active_buttons.remove(&button_pos) {
             log_print!(
@@ -1418,7 +1476,9 @@ mod test {
                 current_view: "base".into(),
                 view_latched: LatchedState::Not,
                 active_buttons: ActiveButtons(HashMap::new()),
+                active_buttons_by_sequence: HashMap::new(),
                 latching_states: HashMap::new(),
+                used_while_held: HashSet::new(),
             },
             shape: LayoutData {
                 keymaps: Vec::new(),
@@ -1499,6 +1559,8 @@ mod test {
                 current_view: "base".into(),
                 view_latched: LatchedState::Not,
                 active_buttons: ActiveButtons(HashMap::new()),
+                active_buttons_by_sequence: HashMap::new(),
+                used_while_held: HashSet::new(),
                 latching_states: HashMap::new(),
             },
             shape: LayoutData {
@@ -1571,6 +1633,8 @@ mod test {
                 current_view: "base".into(),
                 view_latched: LatchedState::Not,
                 active_buttons: ActiveButtons(HashMap::new()),
+                used_while_held: HashSet::new(),
+                active_buttons_by_sequence: HashMap::new(),
                 latching_states: HashMap::new(),
             },
             shape: LayoutData {
