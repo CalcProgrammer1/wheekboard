@@ -677,11 +677,13 @@ pub enum LatchedState {
 /// Associates the state of a layout with its definition.
 /// Contains everything necessary to present this layout to the user
 /// and to determine its reactions to inputs.
-/// Two-state for LatchingModifier actions: Off → Latched → Off (unlatches on next keypress)
+/// Three-state for LatchingModifier actions:
+/// Off → Latched (one keypress) → Locked (stays on) → Off (unlocked)
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum LatchingState {
     Not,
     Latched,
+    Locked,
 }
 
 pub struct Layout {
@@ -1175,7 +1177,8 @@ mod seat {
         // Send messages
         handle_press_key_cleaner(&layout.shape, submission, time, button_pos);
 
-        // Handle LatchingModifier: enter latched on first press, unlatch on any subsequent keypress
+        // Handle LatchingModifier:
+        // Off → Latched (active for one keypress) → Locked (stays active) → Off
         let current_action = layout.shape.get_button(button_pos).unwrap().action.clone();
         match current_action {
             Action::LatchingModifier(modifier) => {
@@ -1185,19 +1188,24 @@ mod seat {
                     .unwrap_or(LatchingState::Not);
                 match current_state {
                     LatchingState::Not => {
-                        // First press: enter latched state
+                        // First press: enter latched state (active for one keypress)
                         submission.handle_add_modifier(button_pos.into(), modifier, time);
                         layout.state.latching_states.insert(modifier, LatchingState::Latched);
                     }
                     LatchingState::Latched => {
-                        // Same modifier button pressed again: toggle off
+                        // Second press: lock the modifier so it stays active
+                        layout.state.latching_states.insert(modifier, LatchingState::Locked);
+                    }
+                    LatchingState::Locked => {
+                        // Third press: unlock and drop the modifier
                         submission.handle_drop_modifier(button_pos.into(), modifier, time);
                         layout.state.latching_states.insert(modifier, LatchingState::Not);
                     }
                 }
             }
             _ => {
-                // Any other key pressed: unlatch all latched modifiers
+                // Any other key pressed: unlatch latched modifiers.
+                // Locked modifiers stay active; only Latched ones are dropped.
                 // (keypress is already processed with modifier active via handle_press_key_cleaner above)
                 for (modifier, state) in layout.state.latching_states.iter_mut() {
                     if *state == LatchingState::Latched {

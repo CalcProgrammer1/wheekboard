@@ -4,14 +4,14 @@ use cairo;
 
 use crate::action::{ Action, Modifier };
 use crate::keyboard;
-use crate::layout::{ Button, ButtonPosition, Label, LatchedState, Layout };
+use crate::layout::{ Button, ButtonPosition, Label, LatchedState, Layout, LatchingState };
 use crate::layout::c::{ Bounds, EekGtkKeyboard, Point };
 use crate::submission::c::Submission as CSubmission;
 
 use glib::translate::FromGlibPtrNone;
 use gtk::prelude::WidgetExt;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::CStr;
 use std::ptr;
 
@@ -96,6 +96,7 @@ mod c {
             let locked = LockedStyle::from_action(
                 &button.action,
                 &active_modifiers,
+                &layout.state.latching_states,
                 layout.get_view_latched(),
                 &layout.state.current_view,
             );
@@ -145,6 +146,7 @@ impl LockedStyle {
     fn from_action(
         action: &Action,
         mods: &HashSet<Modifier>,
+        latching_states: &HashMap<Modifier, LatchingState>,
         latched_view: &LatchedState,
         current_view: &str,
     ) -> LockedStyle {
@@ -161,9 +163,12 @@ impl LockedStyle {
         };
 
         match action {
-            Action::LatchingModifier(_) => match (active_mod) {
-                true => LockedStyle::Latched,
-                false => LockedStyle::Free,
+            Action::LatchingModifier(m) => match latching_states.get(m) {
+                Some(LatchingState::Locked) => LockedStyle::Locked,
+                _ => match active_mod {
+                    true => LockedStyle::Latched,
+                    false => LockedStyle::Free,
+                },
             },
             _ => match (active_mod, active_view, latched_button) {
                 // Modifiers don't latch.
@@ -306,6 +311,7 @@ mod test {
                     looks_locked_from: vec!["b".into()],
                 },
                 &HashSet::new(),
+                &HashMap::new(),
                 &LatchedState::FromView("b".into()),
                 "ab",
             ),
