@@ -378,7 +378,18 @@ pub mod c {
                 Point { x: x_widget, y: y_widget }
             );
 
+            // Get the allow-sliding setting
+            let settings = gio::Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
+            let allow_sliding = settings.boolean("allow-sliding");
+
             let button_info = layout.find_index_by_position(point);
+
+            // Get current state for this touch sequence BEFORE any branching
+            let current_touch_state = layout.state.active_buttons_by_sequence
+                .get(&touch_sequence);
+            let pressed_for_sequence: Vec<ButtonPosition> = current_touch_state
+                .map(|b| b.0.keys().cloned().collect())
+                .unwrap_or_default();
 
             if let Some((row, position_in_row)) = button_info {
                 let current_pos = ButtonPosition {
@@ -387,14 +398,54 @@ pub mod c {
                     position_in_row,
                 };
                 
-                // Check if this button is already pressed for this touch sequence.
-                // If so, we're just moving but staying on the same key - don't re-press.
-                let already_pressed = layout.state.active_buttons_by_sequence
-                    .get(&touch_sequence)
-                    .map(|b| b.get(&current_pos).pressed == PressType::Pressed)
-                    .unwrap_or(false);
+                // Find buttons pressed for this touch but not at current position
+                let buttons_to_release: Vec<ButtonPosition> = pressed_for_sequence
+                    .iter()
+                    .filter(|p| p != &&current_pos)
+                    .cloned()
+                    .collect();
                 
-                if !already_pressed {
+                let is_sliding = !buttons_to_release.is_empty();
+                
+                if is_sliding {
+                    // Release all buttons we're sliding off of
+                    for old_button in buttons_to_release {
+                        seat::handle_release_key(
+                            layout,
+                            &mut submission,
+                            Some(&ui_backend),
+                            time,
+                            Some((&popover_state.clone(), app_state.clone())),
+                            &old_button,
+                        );
+                        // Update tracking
+                        layout.state.active_buttons_by_sequence
+                            .get_mut(&touch_sequence)
+                            .and_then(|b| b.0.remove(&old_button));
+                    }
+                }
+                
+                // Determine if we need to press a new button
+                let button_already_pressed = {
+                    let state = layout.state.active_buttons.get(&current_pos);
+                    matches!(state, KeyState { pressed: PressType::Pressed })
+                };
+                
+                let should_press_new = if button_already_pressed {
+                    false // Already pressed by some touch
+                } else if is_sliding {
+                    // We slid to a different button - respect allow_sliding setting
+                    allow_sliding
+                } else {
+                    // Not sliding - check if this is a first press for this touch
+                    // If pressed_for_sequence is empty:
+                    // - If the sequence exists in the map: we released without pressing (allow_sliding=false case)
+                    // - If the sequence doesn't exist: first press for this touch
+                    let sequence_exists = layout.state.active_buttons_by_sequence.contains_key(&touch_sequence);
+                    pressed_for_sequence.is_empty() && !sequence_exists
+                };
+                
+                if should_press_new {
                     seat::handle_press_key(
                         layout,
                         &mut submission,
@@ -406,6 +457,24 @@ pub mod c {
                         eek_gtk_keyboard_emit_feedback(ui_keyboard);
                     }
                 }
+            } else if !pressed_for_sequence.is_empty() {
+                // We're not over any button, but this touch had pressed buttons
+                // Release all buttons for this touch sequence
+                for old_button in pressed_for_sequence.clone() {
+                    seat::handle_release_key(
+                        layout,
+                        &mut submission,
+                        Some(&ui_backend),
+                        time,
+                        Some((&popover_state.clone(), app_state.clone())),
+                        &old_button,
+                    );
+                    layout.state.active_buttons_by_sequence
+                        .get_mut(&touch_sequence)
+                        .and_then(|b| b.0.remove(&old_button));
+                }
+                // Clean up sequence state since we released everything
+                layout.state.active_buttons_by_sequence.remove(&touch_sequence);
             }
             drawing::queue_redraw(ui_keyboard);
         }
