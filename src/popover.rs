@@ -298,6 +298,22 @@ pub fn open_settings_dialog() {
     content.pack_start(&grid, true, true, 0);
 
     let mut row = 0;
+    // active backend
+    {
+        let backend_name = std::env::var("SQUEEKBOARD_BACKEND").ok();
+        let backend_display = match backend_name.as_deref() {
+            Some("uinput") => "uinput",
+            Some("wayland_v2") => "input method v2",
+            _ => "input method v1",
+        };
+        let label = gtk::Label::new(Some("Active backend:"));
+        label.set_halign(gtk::Align::Start);
+        grid.attach(&label, 0, row, 1, 1);
+        let value_label = gtk::Label::new(Some(backend_display));
+        value_label.set_halign(gtk::Align::Start);
+        grid.attach(&value_label, 1, row, 1, 1);
+        row += 1;
+    }
     // scale horizontal
     {
         let label = gtk::Label::new(Some("Scale in horizontal orientation (%)"));
