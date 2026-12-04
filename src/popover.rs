@@ -378,6 +378,16 @@ pub fn open_settings_dialog() {
         grid.attach(&combo, 1, row, 1, 1);
         row += 1;
     }
+    // allow sliding
+    {
+        let label = gtk::Label::new(Some("Allow sliding between keys"));
+        label.set_halign(gtk::Align::Start);
+        grid.attach(&label, 0, row, 1, 1);
+        let sw = gtk::Switch::new();
+        settings.bind("allow-sliding", &sw, "active").build();
+        grid.attach(&sw, 1, row, 1, 1);
+        row += 1;
+    }
 
     dialog.connect_response(|d, _| {
         unsafe { d.destroy(); }

@@ -79,6 +79,15 @@
         and "Steam" uses the Steam Deck aesthetic theme.
       </description>
     </key>
+    <key name='allow-sliding' type='b'>
+      <default>true</default>
+      <summary>Allow sliding between keys</summary>
+      <description>
+        When true, sliding a held finger onto a new key activates the new key
+        and releases the old one. When false, sliding off a held key releases it
+        but does not activate the new key.
+      </description>
+    </key>
   </schema>
 </schemalist>
 

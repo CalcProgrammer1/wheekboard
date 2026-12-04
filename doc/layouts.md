@@ -71,13 +71,29 @@ Layouts will adjust their proportions to fit the available space on a panel.
 For creating layouts with precise sizes, it can be useful to deactivate this with:
 
 ```
-$ gsettings set sm.puri.Squeekboard layout-shape-changes-to-fit-panel false
+$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard layout-shape-changes-to-fit-panel false
 ```
 
 It can be activated again with:
 
 ```
-$ gsettings set sm.puri.Squeekboard layout-shape-changes-to-fit-panel true
+$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard layout-shape-changes-to-fit-panel true
+```
+
+### Touch sliding
+
+When touching and holding a key on the keyboard, you can slide your finger to another key.
+This works like a mouse drag: the old key is released and the new key is pressed.
+
+The `allow-sliding` setting controls this behavior:
+
+- When `true` (default): sliding a held finger onto a new key activates the new key and releases the old one
+- When `false`: sliding off a held key releases it but does not activate the new key (you need to tap the new key separately)
+
+To set it:
+
+```
+$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard allow-sliding true
 ```
 
 Layout syntax

@@ -1,0 +1,93 @@
+<schemalist>
+  <schema id="com.gitlab.CalcProgrammer1.Wheekboard"
+          path="/com/gitlab/CalcProgrammer1/Wheekboard/" >
+    <key name='scale-in-horizontal-screen-orientation' type='d'>
+      <range min="0" max="100"/>
+      <default>40</default>
+      <summary>The percentage of the screen height used by the panel while the screen is in landscape-orientation</summary>
+      <description>
+        The height of the panel for the layout is set to this percentage
+        of the available screen height, while the screen is in landscape-orientation.
+        100 % means the panel takes up the full available screen height,
+        50 % means half the screen height, and so on.
+        Changing this is currently mostly useful for custom layouts,
+        or to work around scaling-issues, because the layout-aspect-ratio is fixed.
+        For square screens, the setting for screens in landscape-orientation is used.
+      </description>
+    </key>
+    <key name='scale-in-vertical-screen-orientation' type='d'>
+      <range min="0" max="100"/>
+      <default>30</default>
+      <summary>The percentage of the screen height used by the panel while the screen is in portrait-orientation</summary>
+      <description>
+        The height of the panel for the layout is set to this percentage
+        of the available screen height, while the screen is in portrait-orientation.
+        100 % means the panel takes up the full available screen height,
+        50 % means half the screen height, and so on.
+        Changing this is currently mostly useful for custom layouts,
+        or to work around scaling-issues, because the layout-aspect-ratio is fixed.
+        For square screens, the setting for screens in landscape-orientation is used.
+      </description>
+    </key>
+    <key name='layout-shape-changes-to-fit-panel' type='b'>
+      <default>true</default>
+      <summary>Wether layouts will stretch to fit the panel or not</summary>
+      <description>
+        While this setting is active, the proportions of layouts can change,
+        to fit the available space on the panel.
+        It can be useful to deactivate this while designing layouts.
+      </description>
+    </key>
+    <key name='preferred-display' type='s'>
+      <default>''</default>
+      <summary>The preferred display for the keyboard</summary>
+      <description>
+        The name of the display (monitor) on which the keyboard should be shown.
+        This can be set to a display name (e.g., 'DP-1', 'HDMI-A-0') or a numerical index
+        (e.g., '0', '1'). If the specified display is not found, the keyboard falls back
+        to the default behavior (current focused display or the first available display).
+        An empty string means no preference, using the default behavior.
+      </description>
+    </key>
+    <key name='visibility' type='s'>
+      <choices>
+        <choice value='Auto'/>
+        <choice value='Show'/>
+        <choice value='Hide'/>
+      </choices>
+      <default>'Auto'</default>
+      <summary>Manual override for keyboard panel visibility</summary>
+      <description>
+        Overrides the automatic show/hide behavior driven by the Wayland input
+        protocol. "Auto" (the default) keeps the current behavior, showing the
+        panel when an input field requests it and hiding it otherwise. "Show"
+        forces the panel to stay visible, and "Hide" forces it to stay hidden.
+      </description>
+    </key>
+    <key name='theme' type='s'>
+      <choices>
+        <choice value='System'/>
+        <choice value='Light'/>
+        <choice value='Dark'/>
+        <choice value='Steam'/>
+      </choices>
+      <default>'System'</default>
+      <summary>Keyboard theme</summary>
+      <description>
+        The theme to use for the keyboard. "System" (the default) uses the
+        GTK theme setting. "Light" uses a light theme, "Dark" uses a dark theme,
+        and "Steam" uses the Steam Deck aesthetic theme.
+      </description>
+    </key>
+    <key name='allow-sliding' type='b'>
+      <default>true</default>
+      <summary>Allow sliding between keys</summary>
+      <description>
+        When true, sliding a held finger onto a new key activates the new key
+        and releases the old one. When false, sliding off a held key releases it
+        but does not activate the new key.
+      </description>
+    </key>
+  </schema>
+</schemalist>
+
