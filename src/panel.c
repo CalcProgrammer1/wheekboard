@@ -12,6 +12,15 @@ panel_manager_hide(struct panel_manager *self)
     if (self->window) {
         gtk_widget_hide (GTK_WIDGET (self->window));
     }
+    
+    // Clear the fractional scale so we can get a fresh scale when showing again.
+    // This is needed because if screens are turned off/on while the panel is hidden,
+    // the compositor might send preferred_scale events for the old surface,
+    // but we need to query the new scale when the panel is shown again.
+    if (self->fractional_scale) {
+        wp_fractional_scale_v1_destroy(self->fractional_scale);
+        self->fractional_scale = NULL;
+    }
 }
 
 static void
