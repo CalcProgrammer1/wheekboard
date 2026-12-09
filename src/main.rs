@@ -30,10 +30,10 @@ mod c {
     use crate::actors::Destination;
     use crate::actors::popover;
     use crate::event_loop::driver;
-    use crate::backend_v1::WaylandV1Backend;
-    use crate::backend_v2::WaylandV2Backend;
-    use crate::backend_input::InputBackend;
-    use crate::backend_input::UinputBackend;
+    use crate::backend_keyboard_v1::WaylandV1KeyboardBackend;
+    use crate::backend_keyboard_v2::WaylandV2KeyboardBackend;
+    use crate::backend_keyboard_input::KeyboardInputBackend;
+    use crate::backend_keyboard_input::UinputKeyboardBackend;
     use crate::imservice_v1::c::InputMethod;
     use crate::layout;
     use crate::outputs::Outputs;
@@ -159,8 +159,8 @@ mod c {
 
         let backend_arg = std::env::var("SQUEEKBOARD_BACKEND").ok();
 
-        let backend: Box<dyn InputBackend> = match backend_arg.as_deref() {
-            Some("uinput") => Box::new(UinputBackend::new()),
+        let backend: Box<dyn KeyboardInputBackend> = match backend_arg.as_deref() {
+            Some("uinput") => Box::new(UinputKeyboardBackend::new()),
             Some("wayland_v2") => {
                 let vk = wayland.virtual_keyboard;
                 let imservice = if wayland.input_method_v2.is_null() {
@@ -169,7 +169,7 @@ mod c {
                     let im = crate::imservice_v2::c::InputMethod::from_raw(wayland.input_method_v2);
                     Some(crate::imservice_v2::IMService::new(im, state_manager.clone()))
                 };
-                Box::new(WaylandV2Backend::new(vk, imservice))
+                Box::new(WaylandV2KeyboardBackend::new(vk, imservice))
             },
             _ => {
                 let vk = wayland.virtual_keyboard;
@@ -178,7 +178,7 @@ mod c {
                 } else {
                     Some(crate::imservice_v1::IMService::new(wayland.input_method_v1, state_manager.clone()))
                 };
-                Box::new(WaylandV1Backend::new(vk, imservice))
+                Box::new(WaylandV1KeyboardBackend::new(vk, imservice))
             }
         };
         let submission = Submission::new(backend);

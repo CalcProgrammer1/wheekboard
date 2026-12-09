@@ -34,7 +34,7 @@ use crate::keyboard::{KeyState, KeyCode, PressType};
 use crate::logging;
 use crate::popover;
 use crate::receiver;
-use crate::backend_input::SubmitData;
+use crate::backend_keyboard_input::SubmitData;
 use crate::submission::{ Submission, Timestamp };
 use crate::util::find_max_double;
 

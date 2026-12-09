@@ -1,26 +1,27 @@
-/*! Wayland input-method v1 backend. */
+/*! Wayland keyboard input-method v2 backend. */
 
 use crate::action::{ KeySym, Modifier };
-use crate::backend_input::{BackendError, InputBackend, SubmittedAction, SubmitData};
-use crate::backend_input::keysym_to_evdev;
-use crate::imservice_v1::IMService;
+use crate::backend_keyboard_input::{BackendError, KeyboardInputBackend, SubmittedAction, SubmitData};
+use crate::backend_keyboard_input::keysym_to_evdev;
+use crate::imservice_v2::IMService;
 use crate::keyboard::{ KeyCode, KeyStateId };
+use crate::vkeyboard::c::ZwpVirtualKeyboardV1;
 
-pub struct WaylandV1Backend {
+pub struct WaylandV2KeyboardBackend {
     pub imservice: Option<Box<IMService>>,
     pub virtual_keyboard: crate::vkeyboard::VirtualKeyboard,
     pub has_virtual_keyboard: bool,
 }
 
-impl WaylandV1Backend {
-    pub fn new(vk: crate::vkeyboard::c::ZwpVirtualKeyboardV1, imservice: Option<Box<IMService>>) -> Self {
+impl WaylandV2KeyboardBackend {
+    pub fn new(vk: ZwpVirtualKeyboardV1, imservice: Option<Box<IMService>>) -> Self {
         let has_vk = !vk.is_null();
         Self { imservice, virtual_keyboard: crate::vkeyboard::VirtualKeyboard(vk), has_virtual_keyboard: has_vk }
     }
 }
 
-impl InputBackend for WaylandV1Backend {
-    fn name(&self) -> &'static str { "wayland-v1" }
+impl KeyboardInputBackend for WaylandV2KeyboardBackend {
+    fn name(&self) -> &'static str { "wayland-v2" }
     fn is_available(&self) -> bool { self.imservice.is_some() || self.has_virtual_keyboard }
     fn is_active(&self) -> bool { self.imservice.as_ref().map(|i| i.is_active()).unwrap_or(false) }
     fn has_virtual_keyboard(&self) -> bool { self.has_virtual_keyboard }
@@ -44,19 +45,14 @@ impl InputBackend for WaylandV1Backend {
                 );
             }
             Ok(())
-        } else if let Some(imservice) = &self.imservice {
-            imservice.key(keycode, pressed, time).map_err(|_| BackendError::NotActive)
         } else {
             Err(BackendError::NotAvailable)
         }
     }
 
-    fn send_keysym(&mut self, sym: u32, pressed: bool, modifiers: u32, time: u32) -> Result<(), BackendError> {
-        if let Some(imservice) = &self.imservice {
-            imservice.keysym(sym, pressed, time, modifiers).map_err(|_| BackendError::NotActive)
-        } else {
-            Err(BackendError::NotAvailable)
-        }
+    fn send_keysym(&mut self, _sym: u32, _pressed: bool, _modifiers: u32, _time: u32) -> Result<(), BackendError> {
+        // The zwp_input_method_v2 protocol does not support sending keysym events.
+        Err(BackendError::NotAvailable)
     }
 
     fn set_modifiers(&mut self, depressed: u32) -> Result<(), BackendError> {
@@ -64,16 +60,11 @@ impl InputBackend for WaylandV1Backend {
             use crate::keyboard::Modifiers;
             self.virtual_keyboard.set_modifiers_state(Modifiers::from_bits_truncate(depressed as u8));
         }
-        if let Some(imservice) = &self.imservice {
-            imservice.modifiers(depressed).map_err(|_| BackendError::NotActive)?;
-        }
         Ok(())
     }
 
     fn update_keymap(&mut self, keymap: &crate::vkeyboard::c::KeyMap) {
         if self.has_virtual_keyboard {
-            // virtual_keyboard is stored in backend; update it.
-            // (field access)
             self.virtual_keyboard.update_keymap(keymap);
         }
     }
@@ -86,8 +77,6 @@ impl InputBackend for WaylandV1Backend {
         modifiers: &[(KeyStateId, Modifier)],
         time: u32,
     ) -> SubmittedAction {
-        // No virtual keyboard available (e.g. KDE Plasma):
-        // submit special keys through the input-method context.
         if matches!(data, SubmitData::Erase) {
             let depressed = modifiers.iter()
                 .map(|(_id, m)| match m {
@@ -111,53 +100,9 @@ impl InputBackend for WaylandV1Backend {
                     Modifier::Mod4 => 64,
                 })
                 .fold(0u32, |a, b| a | b);
+            let _ = self.set_modifiers(depressed);
+            let mut sent_as_key = false;
             if depressed != 0 {
-                // KWin's grab_keyboard needs modifier state set via modifiers() event
-                // BEFORE processing key events. XKB rules then translate keycode+modifiers
-                // into the correct keysym for the focused app. We also simulate physical
-                // modifier key presses (like a real keyboard) to ensure KWin applies them.
-                let _ = self.set_modifiers(depressed);
-
-                // Simulate physical modifier key presses so KWin's grab_keyboard recognizes
-                // the modifiers as physically held during character key events.
-                let ctrl = if depressed & 4 != 0 { Some(crate::keycodes::KEY_LEFTCTRL) } else { None };
-                let alt = if depressed & 8 != 0 { Some(crate::keycodes::KEY_LEFTALT) } else { None };
-                let meta = if depressed & 64 != 0 { Some(crate::keycodes::KEY_LEFTMETA) } else { None };
-                let shift = if depressed & 1 != 0 { Some(crate::keycodes::KEY_LEFTSHIFT) } else { None };
-
-                for kc in [ctrl, alt, meta, shift].into_iter().flatten() {
-                    let _ = self.send_key(kc, true, time);
-                }
-
-                // Send the actual character keycodes with modifier state active
-                for ks in keysyms.iter() {
-                    if let Some(evdev) = keysym_to_evdev(&ks.0) {
-                        let _ = self.send_key(evdev, true, time);
-                        let _ = self.send_key(evdev, false, time);
-                    } else {
-                        // Non-keycode keysyms (Escape, Tab, etc.) — send via keysym with
-                        // modifier bitmask so KWin can translate them.
-                        let sym = xkbcommon::xkb::keysym_from_name(
-                            &ks.0,
-                            xkbcommon::xkb::KEYSYM_CASE_INSENSITIVE,
-                        ).raw();
-                        if sym != 0 {
-                            let _ = self.send_keysym(sym, true, depressed, time);
-                            let _ = self.send_keysym(sym, false, depressed, time);
-                        }
-                    }
-                }
-
-                // Release simulated modifier keycodes (in reverse order)
-                for kc in [shift, meta, alt, ctrl].into_iter().flatten() {
-                    let _ = self.send_key(kc, false, time);
-                }
-
-                SubmittedAction::IMService
-            } else {
-                // No modifiers — safe to use raw keycode path for simple keys.
-                // KWin's grab_keyboard maps these keycodes via its XKB rules.
-                let mut sent_as_key = false;
                 for ks in keysyms.iter() {
                     if let Some(evdev) = keysym_to_evdev(&ks.0) {
                         sent_as_key = true;
@@ -165,18 +110,35 @@ impl InputBackend for WaylandV1Backend {
                         let _ = self.send_key(evdev, false, time);
                     }
                 }
-                if !sent_as_key {
-                    for ks in keysyms.iter() {
-                        let sym = xkbcommon::xkb::keysym_from_name(
-                            &ks.0,
-                            xkbcommon::xkb::KEYSYM_CASE_INSENSITIVE,
-                        ).raw();
-                        if sym != 0 {
-                            let _ = self.send_keysym(sym, true, 0, time);
-                            let _ = self.send_keysym(sym, false, 0, time);
+            }
+            if !sent_as_key {
+                let mut committed = false;
+                if keysyms.len() == 1 {
+                    let ks = &keysyms[0];
+                    if ks.0.len() == 1 {
+                        let c = ks.0.chars().next().unwrap();
+                        if depressed & 4 != 0 && c.is_ascii_alphabetic() {
+                            let ctrl_char = ((c.to_ascii_lowercase() as u8) - b'a' + 1) as char;
+                            let _ = self.commit_string(&ctrl_char.to_string());
+                            committed = true;
+                        } else if depressed & 1 != 0 && c.is_ascii_lowercase() {
+                            let _ = self.commit_string(&c.to_ascii_uppercase().to_string());
+                            committed = true;
                         }
                     }
                 }
+                if !committed {
+                    for ks in keysyms.iter() {
+                        let sym = xkbcommon::xkb::keysym_from_name(&ks.0, xkbcommon::xkb::KEYSYM_NO_FLAGS).raw();
+                        let _ = self.send_keysym(sym, true, depressed, time);
+                    }
+                }
+                if committed {
+                    SubmittedAction::IMService
+                } else {
+                    SubmittedAction::Keysym(keysyms.to_vec())
+                }
+            } else {
                 SubmittedAction::IMService
             }
         } else {
@@ -204,9 +166,5 @@ impl InputBackend for WaylandV1Backend {
         }
     }
 
-    fn deactivate(&mut self) {
-        if let Some(imservice) = &mut self.imservice {
-            let _ = imservice;
-        }
-    }
+    fn deactivate(&mut self) {}
 }

@@ -26,7 +26,7 @@ pub enum SubmitData<'a> {
     Keycodes,
 }
 
-pub trait InputBackend {
+pub trait KeyboardInputBackend {
     fn name(&self) -> &'static str;
     fn is_available(&self) -> bool;
     fn is_active(&self) -> bool;
@@ -210,14 +210,14 @@ fn keysym_to_evdev_keycode_and_modifier(sym: u32) -> Option<(u32, u32)> {
     }
 }
 
-pub struct UinputBackend {
+pub struct UinputKeyboardBackend {
     fd: i32,
     /// Bitmask of currently depressed modifiers (XKB modifier bits).
     /// Used to only emit key events for modifiers whose state changed.
     modifier_bits: u32,
 }
 
-impl UinputBackend {
+impl UinputKeyboardBackend {
     pub fn new() -> Self {
         let fd = unsafe { uinput_create_device() };
         Self {
@@ -227,7 +227,7 @@ impl UinputBackend {
     }
 }
 
-impl Drop for UinputBackend {
+impl Drop for UinputKeyboardBackend {
     fn drop(&mut self) {
         // Release any held modifiers before destroying the device.
         if self.fd >= 0 {
@@ -237,7 +237,7 @@ impl Drop for UinputBackend {
     }
 }
 
-impl InputBackend for UinputBackend {
+impl KeyboardInputBackend for UinputKeyboardBackend {
     fn name(&self) -> &'static str { "uinput" }
     fn is_available(&self) -> bool { self.fd >= 0 }
     fn is_active(&self) -> bool { self.fd >= 0 }

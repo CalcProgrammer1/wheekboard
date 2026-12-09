@@ -20,7 +20,7 @@
 use std::collections::HashSet;
 
 use crate::action::{ KeySym, Modifier };
-use crate::backend_input::{ InputBackend, SubmitData, SubmittedAction };
+use crate::backend_keyboard_input::{ KeyboardInputBackend, SubmitData, SubmittedAction };
 use crate::keyboard::{ KeyCode, KeyStateId };
 use crate::layout;
 use crate::util::vec_remove;
@@ -65,7 +65,7 @@ pub mod c {
 pub struct Timestamp(pub u32);
 
 pub struct Submission {
-    backend: Box<dyn InputBackend>,
+    backend: Box<dyn KeyboardInputBackend>,
     modifiers_active: Vec<(KeyStateId, Modifier)>,
     pressed: Vec<(KeyStateId, SubmittedAction)>,
     keymap_fds: Vec<vkeyboard::c::KeyMap>,
@@ -73,7 +73,7 @@ pub struct Submission {
 }
 
 impl Submission {
-    pub fn new(backend: Box<dyn InputBackend>) -> Self {
+    pub fn new(backend: Box<dyn KeyboardInputBackend>) -> Self {
         Submission {
             backend,
             modifiers_active: Vec::new(),
