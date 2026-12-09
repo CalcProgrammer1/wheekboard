@@ -19,6 +19,7 @@ sources = [
   'popover.c',
   'server-context-service.c',
   'wayland.c',
+  'backend_mouse_input.c',
   '../eek/eek.c',
   '../eek/eek-gtk-keyboard.c',
   '../eek/eek-keyboard.c',

@@ -105,6 +105,9 @@ enum Action {
     /// Toggle a modifier's latch/lock without switching views
     #[serde(rename="latching_modifier")]
     LatchingModifier(Modifier),
+    /// Mouse button click
+    #[serde(rename="mouse_click")]
+    MouseClick(crate::mouse::MouseButton),
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -420,6 +423,7 @@ fn create_action<H: logging::Handler>(
                 }
             },
         },
+        SubmitData::Action(Action::MouseClick(button)) => action::Action::MouseClick(button),
         SubmitData::Keysym(keysym) => crate::action::Action::Submit {
             text: None,
             keys: vec!(crate::action::KeySym(

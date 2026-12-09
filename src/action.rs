@@ -51,6 +51,8 @@ pub enum Action {
     },
     /// Erase a position behind the cursor
     Erase,
+    /// Mouse button click (left/middle/right)
+    MouseClick(crate::mouse::MouseButton),
     ShowPreferences,
 }
 

@@ -34,6 +34,7 @@ mod c {
     use crate::backend_keyboard_v2::WaylandV2KeyboardBackend;
     use crate::backend_keyboard_input::KeyboardInputBackend;
     use crate::backend_keyboard_input::UinputKeyboardBackend;
+    use crate::backend_mouse_input::UinputMouseBackend;
     use crate::imservice_v1::c::InputMethod;
     use crate::layout;
     use crate::outputs::Outputs;
@@ -181,7 +182,18 @@ mod c {
                 Box::new(WaylandV1KeyboardBackend::new(vk, imservice))
             }
         };
-        let submission = Submission::new(backend);
+        
+        // Create mouse backend for uinput mode
+        let mouse_backend: Option<Box<dyn crate::mouse::MouseInputBackend>> = 
+            match backend_arg.as_deref() {
+                Some("uinput") => Some(Box::new(crate::backend_mouse_input::UinputMouseBackend::new())),
+                _ => None,
+            };
+        
+        let submission = match mouse_backend {
+            Some(mouse) => Submission::with_mouse_backend(backend, mouse),
+            None => Submission::new(backend),
+        };
         
         let popover = ArcWrapped::new(actors::popover::State::new(true));
 

@@ -22,7 +22,7 @@ mod assert_matches;
 #[macro_use]
 mod logging;
 
-mod action;
+pub mod action;
 pub mod actors;
 mod animation;
 pub mod data;
@@ -32,6 +32,9 @@ pub mod float_ord;
 pub mod backend_keyboard_input;
 pub mod backend_keyboard_v1;
 pub mod backend_keyboard_v2;
+pub mod mouse;
+pub mod backend_mouse_input;
+pub mod backend_mouse_virtual_pointer_v1;
 pub mod imservice_v1;
 pub mod imservice_v2;
 mod keyboard;

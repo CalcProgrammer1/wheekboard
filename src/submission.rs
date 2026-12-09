@@ -21,6 +21,7 @@ use std::collections::HashSet;
 
 use crate::action::{ KeySym, Modifier };
 use crate::backend_keyboard_input::{ KeyboardInputBackend, SubmitData, SubmittedAction };
+use crate::mouse::{ MouseInputBackend, MouseButton };
 use crate::keyboard::{ KeyCode, KeyStateId };
 use crate::layout;
 use crate::util::vec_remove;
@@ -65,7 +66,8 @@ pub mod c {
 pub struct Timestamp(pub u32);
 
 pub struct Submission {
-    backend: Box<dyn KeyboardInputBackend>,
+    pub backend: Box<dyn KeyboardInputBackend>,
+    pub mouse_backend: Option<Box<dyn MouseInputBackend>>,
     modifiers_active: Vec<(KeyStateId, Modifier)>,
     pressed: Vec<(KeyStateId, SubmittedAction)>,
     keymap_fds: Vec<vkeyboard::c::KeyMap>,
@@ -76,10 +78,37 @@ impl Submission {
     pub fn new(backend: Box<dyn KeyboardInputBackend>) -> Self {
         Submission {
             backend,
+            mouse_backend: None,
             modifiers_active: Vec::new(),
             pressed: Vec::new(),
             keymap_fds: Vec::new(),
             keymap_idx: None,
+        }
+    }
+    
+    pub fn with_mouse_backend(
+        keyboard: Box<dyn KeyboardInputBackend>,
+        mouse: Box<dyn MouseInputBackend>
+    ) -> Self {
+        Submission {
+            backend: keyboard,
+            mouse_backend: Some(mouse),
+            modifiers_active: Vec::new(),
+            pressed: Vec::new(),
+            keymap_fds: Vec::new(),
+            keymap_idx: None,
+        }
+    }
+    
+    pub fn press_mouse(&mut self, button: MouseButton) {
+        if let Some(ref mut mouse) = self.mouse_backend {
+            let _ = mouse.press(button);
+        }
+    }
+    
+    pub fn release_mouse(&mut self, button: MouseButton) {
+        if let Some(ref mut mouse) = self.mouse_backend {
+            let _ = mouse.release(button);
         }
     }
 

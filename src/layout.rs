@@ -1250,6 +1250,9 @@ mod seat {
                 &keysyms,
                 time,
             ),
+            Action::MouseClick(button) => {
+                submission.press_mouse(button);
+            },
             _ => {},
         };
     }
@@ -1404,6 +1407,9 @@ mod seat {
                 }
             },
             // Other keys are handled in view switcher before.
+            Action::MouseClick(button) => {
+                submission.release_mouse(button);
+            },
             _ => {}
         };
         

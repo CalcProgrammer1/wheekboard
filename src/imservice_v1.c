@@ -147,6 +147,7 @@ uinput_send_key(int fd, uint32_t code, uint32_t state) {
     write(fd, &ev, sizeof(ev));
 }
 
+/// Destroy keyboard uinput device
 void
 uinput_destroy(int fd) {
     if (fd >= 0) {
