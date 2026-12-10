@@ -56,6 +56,8 @@ mod c {
             renderer: EekRenderer,
             name: *const c_char,
             outline_name: *const c_char,
+            background: *const c_char,
+            text_color: *const c_char,
             locked_class: *const c_char,
             pressed: u64,
         ) -> GtkStyleContext;
@@ -241,11 +243,16 @@ fn with_button_context<R, F: FnOnce(&c::GtkStyleContext) -> R>(
         },
     };
     
+    let background_c = button.background.as_ref().map_or(ptr::null(), |c| c.as_ptr());
+    let text_color_c = button.text_color.as_ref().map_or(ptr::null(), |c| c.as_ptr());
+
     let ctx = unsafe {
         c::eek_get_style_context_for_button(
             renderer,
             button.name.as_ptr(),
             outline_name_c,
+            background_c,
+            text_color_c,
             locked_class_c,
             pressed as u64,
         )

@@ -79,6 +79,10 @@ struct ButtonMeta {
     icon: Option<String>,
     /// The name of the outline. If not present, will be "default"
     outline: Option<String>,
+    #[serde(default)]
+    background: Option<String>,
+    #[serde(default)]
+    text_color: Option<String>,
 }
 
 #[derive(Debug, Deserialize, PartialEq, Clone)]
@@ -120,6 +124,10 @@ enum Modifier {
 struct Outline {
     width: f64,
     height: f64,
+    #[serde(default)]
+    background: Option<String>,
+    #[serde(default)]
+    text_color: Option<String>,
 }
 
 pub fn add_offsets<'a, I: 'a, T, F: 'a>(iterator: I, get_size: F)
@@ -505,7 +513,28 @@ fn create_button<H: logging::Handler>(
             warning_handler,
             logging::Problem::Warning,
             "No default outline defined! Using 1x1!",
-        ).unwrap_or(Outline { width: 1f64, height: 1f64 });
+        ).unwrap_or(Outline { width: 1f64, height: 1f64, background: None, text_color: None });
+
+    let background = button_meta.background.clone()
+        .or_else(|| outline.background.clone())
+        .and_then(|value| {
+            let value_for_msg = value.clone();
+            CString::new(value).or_warn(
+                warning_handler,
+                logging::Problem::Warning,
+                &format!("Background color {} is invalid", value_for_msg),
+            )
+        });
+    let text_color = button_meta.text_color.clone()
+        .or_else(|| outline.text_color.clone())
+        .and_then(|value| {
+            let value_for_msg = value.clone();
+            CString::new(value).or_warn(
+                warning_handler,
+                logging::Problem::Warning,
+                &format!("Text color {} is invalid", value_for_msg),
+            )
+        });
 
     layout::Button {
         name: cname,
@@ -518,6 +547,8 @@ fn create_button<H: logging::Handler>(
         label: label,
         action: data.action,
         keycodes: data.keycodes,
+        background: background,
+        text_color: text_color,
     }
 }
 
@@ -582,10 +613,12 @@ mod tests {
                         modifier: None,
                         label: Some("test".into()),
                         outline: None,
+                        background: None,
+                        text_color: None,
                     }
                 },
                 outlines: hashmap!{
-                    "default".into() => Outline { width: 0f64, height: 0f64 }, 
+                    "default".into() => Outline { width: 0f64, height: 0f64, background: None, text_color: None }, 
                 },
             }
         );
@@ -715,6 +748,8 @@ mod tests {
                         modifier: None,
                         label: Some("test".into()),
                         outline: None,
+                        background: None,
+                        text_color: None,
                     }
                 },
                 ".",

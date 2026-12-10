@@ -455,6 +455,10 @@ pub struct Button {
     pub size: Size,
     /// The name of the visual class applied
     pub outline_name: CString,
+    /// Optional background color override (CSS color string)
+    pub background: Option<CString>,
+    /// Optional text color override (CSS color string)
+    pub text_color: Option<CString>,
     // action-related stuff
     /// A cache of raw keycodes derived from Action::Submit given a keymap
     pub keycodes: Vec<KeyCode>,
@@ -1280,6 +1284,8 @@ mod test {
             label: Label::Text(CString::new(name).unwrap()),
             action: Action::SetView("default".into()),
             keycodes: Vec::new(),
+            background: None,
+            text_color: None,
         }
     }
 

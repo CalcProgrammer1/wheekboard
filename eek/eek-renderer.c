@@ -135,6 +135,8 @@ GtkStyleContext *
 eek_get_style_context_for_button (EekRenderer *self,
                                   const char *name,
                                   const char *outline_name,
+                                  const char *background,
+                                  const char *text_color,
                                   const char *locked_class,
                                   uint64_t     pressed)
 {
@@ -155,6 +157,32 @@ eek_get_style_context_for_button (EekRenderer *self,
         gtk_style_context_add_class(ctx, locked_class);
     }
     gtk_style_context_add_class(ctx, outline_name);
+
+    /* Apply optional per-outline/per-button color overrides from the layout.
+       Skip them for highlighted (latched/locked) keys so the theme's highlight
+       styling (and any theme-defined highlight color) is preserved. */
+    if ((locked_class == NULL || locked_class[0] == '\0') && !pressed &&
+        ((background && background[0] != '\0') || (text_color && text_color[0] != '\0'))) {
+        GString *css = g_string_new(NULL);
+        g_string_append(css, "sq_button {");
+        if (background && background[0] != '\0') {
+            g_string_append_printf(css, " background-color: %s;", background);
+        }
+        if (text_color && text_color[0] != '\0') {
+            g_string_append_printf(css, " color: %s;", text_color);
+        }
+        g_string_append(css, " }");
+
+        GtkCssProvider *provider = gtk_css_provider_new();
+        gtk_css_provider_load_from_data(provider, css->str, -1, NULL);
+        gtk_style_context_add_provider(ctx,
+            GTK_STYLE_PROVIDER(provider),
+            GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
+        g_object_set_data_full(G_OBJECT(ctx), "wheekboard-color-provider",
+            provider, (GDestroyNotify) g_object_unref);
+        g_string_free(css, TRUE);
+    }
+
     return ctx;
 }
 
@@ -162,6 +190,12 @@ eek_get_style_context_for_button (EekRenderer *self,
 void eek_put_style_context_for_button(GtkStyleContext *ctx,
                                       const char *outline_name,
                                       const char *locked_class) {
+    GtkCssProvider *color_provider = (GtkCssProvider *) g_object_steal_data(G_OBJECT(ctx), "wheekboard-color-provider");
+    if (color_provider) {
+        gtk_style_context_remove_provider(ctx, GTK_STYLE_PROVIDER(color_provider));
+        g_object_unref(color_provider);
+    }
+
     // Save and restore functions don't work if gtk_render_* was used in between
     gtk_style_context_set_state(ctx, GTK_STATE_FLAG_NORMAL);
     gtk_style_context_remove_class(ctx, outline_name);

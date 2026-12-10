@@ -96,6 +96,18 @@ outlines:
 
 The width and height numbers are not in pixels, but rather they are proportionally scaled to fit the panel size.
 
+Outlines may also carry optional color overrides:
+
+```yaml
+outlines:
+    default: { width: 34.285, height: 52, background: "#3a3a3a", text_color: "#ffffff" }
+```
+
+- `background` overrides the button fill color for that outline.
+- `text_color` overrides the label text color.
+- Both accept any CSS color value (named colors, `#rrggbb`, `rgba(...)`).
+- A button can override these by setting the same keys in its own entry.
+
 There may be any number of outlines, but there are some special names:
 
 - `default` applies to every button unless explicitly changed. It should be used for buttons that emit text.
