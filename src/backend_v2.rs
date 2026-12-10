@@ -1,8 +1,8 @@
 /*! Wayland input-method v2 backend. */
 
 use crate::action::{ KeySym, Modifier };
-use crate::backend_input::{BackendError, InputBackend, SubmittedAction, SubmitData};
-use crate::backend_input::keysym_to_evdev;
+use crate::input_backend::{BackendError, InputBackend, SubmittedAction, SubmitData};
+use crate::input_backend::keysym_to_evdev;
 use crate::imservice_v2::IMService;
 use crate::keyboard::{ KeyCode, KeyStateId };
 use crate::vkeyboard::c::ZwpVirtualKeyboardV1;

@@ -20,7 +20,7 @@
 use std::collections::HashSet;
 
 use crate::action::{ KeySym, Modifier };
-use crate::backend_input::{ InputBackend, SubmitData, SubmittedAction };
+use crate::input_backend::{ InputBackend, SubmitData, SubmittedAction };
 use crate::keyboard::{ KeyCode, KeyStateId };
 use crate::layout;
 use crate::util::vec_remove;

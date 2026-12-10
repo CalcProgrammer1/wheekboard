@@ -32,8 +32,8 @@ mod c {
     use crate::event_loop::driver;
     use crate::backend_v1::WaylandV1Backend;
     use crate::backend_v2::WaylandV2Backend;
-    use crate::backend_input::InputBackend;
-    use crate::backend_input::UinputBackend;
+    use crate::input_backend::InputBackend;
+    use crate::backend_uinput::UinputBackend;
     use crate::imservice_v1::c::InputMethod;
     use crate::layout;
     use crate::outputs::Outputs;
