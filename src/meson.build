@@ -18,6 +18,7 @@ sources = [
   'panel.c',
   'popover.c',
   'server-context-service.c',
+  'uinput.c',
   'wayland.c',
   '../eek/eek.c',
   '../eek/eek-gtk-keyboard.c',
