@@ -274,7 +274,7 @@ fn translate_layout_names(layouts: &Vec<LayoutId>) -> Vec<OwnedTranslation> {
         .collect()
 }
 
-pub fn open_settings_dialog() {
+pub fn open_settings_dialog(backend_name: &'static str) {
     let settings = match get_settings("com.gitlab.CalcProgrammer1.Wheekboard") {
         Some(s) => s,
         None => return,
@@ -300,10 +300,9 @@ pub fn open_settings_dialog() {
     let mut row = 0;
     // active backend
     {
-        let backend_name = std::env::var("SQUEEKBOARD_BACKEND").ok();
-        let backend_display = match backend_name.as_deref() {
-            Some("uinput") => "uinput",
-            Some("wayland_v2") => "input method v2",
+        let backend_display = match backend_name {
+            "uinput" => "uinput",
+            "wayland-v2" => "input method v2",
             _ => "input method v1",
         };
         let label = gtk::Label::new(Some("Active backend:"));
@@ -565,8 +564,9 @@ pub fn show(
 
     let settings_action = gio::SimpleAction::new("settings", None);
     settings_action.set_enabled(popover.settings_active);
+    let backend_name = popover.backend_name.unwrap_or("input method v1");
     settings_action.connect_activate(move |_, _| {
-        open_settings_dialog();
+        open_settings_dialog(backend_name);
     });
     action_group.add_action(&settings_action);
 

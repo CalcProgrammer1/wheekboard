@@ -137,15 +137,17 @@ struct SniMenu {
     state_manager: EventLoop,
     layouts: Mutex<Vec<(String, LayoutId)>>,
     selected: Mutex<Option<usize>>,
+    backend_name: &'static str,
 }
 
 impl SniMenu {
-    fn new(state_manager: EventLoop) -> Self {
+    fn new(state_manager: EventLoop, backend_name: &'static str) -> Self {
         let layouts = popover::list_layouts();
         SniMenu {
             state_manager,
             layouts: Mutex::new(layouts),
             selected: Mutex::new(None),
+            backend_name,
         }
     }
 
@@ -209,8 +211,9 @@ impl SniMenu {
         }
         match id {
             MENU_SETTINGS => {
+                let backend_name = self.backend_name;
                 let _ = glib::idle_add(move || {
-                    open_settings_dialog();
+                    open_settings_dialog(backend_name);
                     ControlFlow::Break
                 });
             }
@@ -420,15 +423,15 @@ impl SniItem {
     }
 }
 
-pub fn init(state_manager: EventLoop) {
+pub fn init(state_manager: EventLoop, backend_name: &'static str) {
     std::thread::spawn(move || {
-        if let Err(e) = run_sni_loop(state_manager) {
+        if let Err(e) = run_sni_loop(state_manager, backend_name) {
             eprintln!("SNI tray loop error: {:?}", e);
         }
     });
 }
 
-fn run_sni_loop(state_manager: EventLoop) -> zbus::Result<()> {
+fn run_sni_loop(state_manager: EventLoop, backend_name: &'static str) -> zbus::Result<()> {
     let connection = Connection::new_session()?;
 
     fdo::DBusProxy::new(&connection)?.request_name(
@@ -438,7 +441,7 @@ fn run_sni_loop(state_manager: EventLoop) -> zbus::Result<()> {
 
     let mut object_server = ObjectServer::new(&connection);
     let sni_item = SniItem::new(state_manager.clone());
-    let sni_menu = SniMenu::new(state_manager.clone());
+    let sni_menu = SniMenu::new(state_manager.clone(), backend_name);
     object_server.at(&SNI_ITEM_OBJECT_PATH.try_into()?, sni_item)?;
     object_server.at(&DBUSMENU_PATH.try_into()?, sni_menu)?;
 

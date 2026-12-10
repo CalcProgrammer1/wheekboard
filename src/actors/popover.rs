@@ -31,6 +31,7 @@ pub type Destination = Arc<Mutex<State>>;
 pub enum Event {
     Overlay(Option<String>),
     ScreensaverActive(bool),
+    BackendName(&'static str),
 }
 
 impl super::Destination for Destination {
@@ -56,6 +57,8 @@ pub struct State {
     pub overlay: Option<String>,
     /// Settings button active
     pub settings_active: bool,
+    /// Name of the active input backend (from InputBackend::name()), if set
+    pub backend_name: Option<&'static str>,
 }
 
 impl State {
@@ -63,6 +66,7 @@ impl State {
         Self {
             overlay: None,
             settings_active,
+            backend_name: None,
         }
     }
     
@@ -70,6 +74,7 @@ impl State {
         match event {
             Event::Overlay(overlay) => { self.overlay = overlay; },
             Event::ScreensaverActive(lock_active) => { self.settings_active = !lock_active; },
+            Event::BackendName(name) => { self.backend_name = Some(name); },
         };
         self
     }

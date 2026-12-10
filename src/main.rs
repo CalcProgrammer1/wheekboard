@@ -149,9 +149,6 @@ mod c {
         let _leaked_handler = Box::leak(Box::new(settings_sender));
         eprintln!("[wheekboard] Connected to gsettings changed signal for com.gitlab.CalcProgrammer1.Wheekboard");
 
-        // Initialize the system tray / status icon
-        tray::init(state_manager.clone());
-
         let outputs = Outputs::new(state_manager.clone());
         let mut wayland = Box::new(Wayland::new(outputs));
         let wayland_raw = &mut *wayland as *mut _;
@@ -160,7 +157,9 @@ mod c {
         let backend_arg = std::env::var("SQUEEKBOARD_BACKEND").ok();
 
         let backend: Box<dyn InputBackend> = match backend_arg.as_deref() {
-            Some("uinput") => Box::new(UinputBackend::new()),
+            Some("uinput") => {
+                Box::new(UinputBackend::new())
+            },
             Some("wayland_v2") => {
                 let vk = wayland.virtual_keyboard;
                 let imservice = if wayland.input_method_v2.is_null() {
@@ -171,7 +170,7 @@ mod c {
                 };
                 Box::new(WaylandV2Backend::new(vk, imservice))
             },
-            _ => {
+            Some("wayland_v1") => {
                 let vk = wayland.virtual_keyboard;
                 let imservice = if wayland.input_method_v1.is_null() {
                     None
@@ -179,11 +178,30 @@ mod c {
                     Some(crate::imservice_v1::IMService::new(wayland.input_method_v1, state_manager.clone()))
                 };
                 Box::new(WaylandV1Backend::new(vk, imservice))
+            },
+            _ => {
+                // No override specified: prioritize v2, then v1, then fall back to uinput.
+                let vk = wayland.virtual_keyboard;
+                if !wayland.input_method_v2.is_null() {
+                    let im = crate::imservice_v2::c::InputMethod::from_raw(wayland.input_method_v2);
+                    let imservice = Some(crate::imservice_v2::IMService::new(im, state_manager.clone()));
+                    Box::new(WaylandV2Backend::new(vk, imservice))
+                } else if !wayland.input_method_v1.is_null() {
+                    let imservice = Some(crate::imservice_v1::IMService::new(wayland.input_method_v1, state_manager.clone()));
+                    Box::new(WaylandV1Backend::new(vk, imservice))
+                } else {
+                    Box::new(UinputBackend::new())
+                }
             }
         };
+        let backend_name = backend.name();
         let submission = Submission::new(backend);
         
         let popover = ArcWrapped::new(actors::popover::State::new(true));
+        popover.clone_ref().send(actors::popover::Event::BackendName(backend_name));
+
+        // Initialize the system tray / status icon
+        tray::init(state_manager.clone(), backend_name);
 
         #[cfg(feature = "zbus_v1_5")]
         crate::actors::external::screensaver::init(popover.clone_ref());
