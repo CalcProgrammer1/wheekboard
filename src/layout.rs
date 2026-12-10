@@ -32,6 +32,7 @@ use crate::drawing;
 use crate::float_ord::FloatOrd;
 use crate::keyboard::{KeyState, KeyCode, PressType};
 use crate::logging;
+use crate::mouse::{MouseButton, TouchpadState};
 use crate::popover;
 use crate::receiver;
 use crate::backend_keyboard_input::SubmitData;
@@ -80,7 +81,7 @@ pub mod c {
 
     /// Defined in eek-types.h
     #[repr(C)]
-    #[derive(Clone, Debug, PartialEq)]
+    #[derive(Copy, Clone, Debug, PartialEq)]
     pub struct Point {
         pub x: f64,
         pub y: f64,
@@ -276,6 +277,91 @@ pub mod c {
             
             // Clean up touch sequence state
             layout.state.active_buttons_by_sequence.remove(&touch_sequence);
+
+            // Check for tap on touchpad and clean up touchpad state
+            // Get finger count BEFORE removing state
+            let finger_count_before = layout.state.touchpad_state.len();
+
+            // Try to get the touchpad state for this sequence
+            // We need to check if this is a tap BEFORE removing
+            let is_tap = layout.state.touchpad_state.get(&touch_sequence)
+                .as_ref()
+                .map(|touchpad_state| {
+                    let current_x = touchpad_state.prev_x;
+                    let current_y = touchpad_state.prev_y;
+                    
+                    let duration_ms = time.0 - touchpad_state.tap_start_time;
+                    let dx = (current_x - touchpad_state.tap_start_x).abs();
+                    let dy = (current_y - touchpad_state.tap_start_y).abs();
+                    
+                    duration_ms < 200 && dx < 20 && dy < 20
+                })
+                .unwrap_or(false);
+
+            if is_tap {
+                // Check if this is a two-finger tap scenario
+                // finger_count_before >= 2 means at least one other finger is still down
+                let is_two_finger = finger_count_before >= 2;
+                
+                if is_two_finger {
+                    // Two-finger tap: the FIRST finger to lift should send right click
+                    // Check if this is triggered by a two-finger touch (timestamp was set)
+                    let time_since_two_finger = time.0 as i64 - layout.state.two_finger_tap_timestamp as i64;
+                    
+                    // Remove this touch first
+                    layout.state.touchpad_state.remove(&touch_sequence);
+                    
+                    // If time_since_two_finger is positive and small (< 200ms), this is a two-finger tap
+                    // (the SECOND finger pressed recently, so this lift is part of a tap)
+                    if time_since_two_finger >= 0 && time_since_two_finger.abs() < 200 {
+                        // This is the first finger lifting in a two-finger tap
+                        // Send right click
+                        if let Some(ref mut mouse_backend) = submission.mouse_backend {
+                            mouse_backend.press(MouseButton::Right);
+                            mouse_backend.release(MouseButton::Right);
+                        }
+                        
+                        // Reset scrolling flag on any remaining touches
+                        // (they may have been enabled when the second finger touched)
+                        for (_, remaining_state) in layout.state.touchpad_state.iter_mut() {
+                            remaining_state.scrolling = false;
+                        }
+                    }
+                    // Keep the timestamp for the second finger to detect a duplicate tap
+                } else {
+                    // Single finger tap or second finger of a two-finger tap lifting
+                    // Check if this was preceded by a two-finger tap
+                    let is_continuation_of_two_finger_tap = layout.state.two_finger_tap_timestamp > 0 
+                        && (time.0 as i64 - layout.state.two_finger_tap_timestamp as i64).abs() < 300;
+                    
+                    // Remove this touch state
+                    layout.state.touchpad_state.remove(&touch_sequence);
+                    
+                    if is_continuation_of_two_finger_tap {
+                        // This is the second finger lifting - don't send another click
+                        // (right click was already sent by the first finger)
+                    } else {
+                        // This is a genuine single finger tap - send left click
+                        if let Some(ref mut mouse_backend) = submission.mouse_backend {
+                            mouse_backend.press(MouseButton::Left);
+                            mouse_backend.release(MouseButton::Left);
+                        }
+                    }
+                    
+                    // Reset the two-finger tap timestamp
+                    layout.state.two_finger_tap_timestamp = 0;
+                }
+            } else {
+                // Not a tap - clean up the state and reset tap tracking
+                layout.state.touchpad_state.remove(&touch_sequence);
+                
+                // Also reset scrolling on any remaining touches
+                for (_, remaining_state) in layout.state.touchpad_state.iter_mut() {
+                    remaining_state.scrolling = false;
+                }
+                
+                layout.state.two_finger_tap_timestamp = 0;
+            }
         }
 
         /// Release all buttons but don't redraw
@@ -305,6 +391,10 @@ pub mod c {
             }
             // Clear touch sequence tracking since we're releasing all
             layout.state.active_buttons_by_sequence.clear();
+            // Also clear touchpad state for all touches
+            layout.state.touchpad_state.clear();
+            // Reset two-finger tap tracking
+            layout.state.two_finger_tap_timestamp = 0;
         }
 
         #[no_mangle]
@@ -327,12 +417,48 @@ pub mod c {
 
             let index = layout.find_index_by_position(point);
 
+            // Check if touch is on a touchpad button
             if let Some((row, position_in_row)) = index {
                 let button = ButtonPosition {
                     view: layout.state.current_view.clone(),
                     row,
                     position_in_row,
                 };
+                let is_touchpad = layout.shape.get_button(&button)
+                    .map_or(false, |b| matches!(b.action, Action::Touchpad));
+
+                if is_touchpad {
+                    // Initialize touchpad state
+                    let current_x = point.x as i32;
+                    let current_y = point.y as i32;
+                    
+                    // Check if this is the second finger touching (for two-finger tap)
+                    let previous_count = layout.state.touchpad_state.len();
+                    if previous_count >= 1 {
+                        // Second finger is touching - mark the time for two-finger tap detection
+                        layout.state.two_finger_tap_timestamp = time;
+                    }
+                    
+                    layout.state.touchpad_state.insert(
+                        touch_sequence,
+                        crate::mouse::TouchpadState {
+                            fingers: Default::default(),
+                            prev_x: current_x,
+                            prev_y: current_y,
+                            dragging: false,
+                            pending_click: false,
+                            scrolling: false,
+                            prev_wheel_y: 0,
+                            touchpad_button: Some(button.clone()),
+                            ended: false,
+                            tap_start_x: current_x,
+                            tap_start_y: current_y,
+                            tap_start_time: time,
+                        },
+                    );
+                    return; // Don't process as regular button press
+                }
+
                 seat::handle_press_key(
                     layout,
                     &mut submission,
@@ -384,6 +510,18 @@ pub mod c {
 
             let button_info = layout.find_index_by_position(point);
 
+            // Check if this touch is on a touchpad button (skip button handling for touchpad)
+            let current_pos = button_info.map(|(row, position_in_row)| ButtonPosition {
+                view: layout.state.current_view.clone(),
+                row,
+                position_in_row,
+            });
+            let is_touchpad = current_pos.as_ref()
+                .map_or(false, |pos| layout.shape.get_button(pos).map_or(false, |b| matches!(b.action, Action::Touchpad)));
+
+            // Check if this touch started on a touchpad - if so, skip all button handling
+            let is_touchpad_touch = layout.state.touchpad_state.get(&touch_sequence).is_some();
+
             // Get current state for this touch sequence BEFORE any branching
             let current_touch_state = layout.state.active_buttons_by_sequence
                 .get(&touch_sequence);
@@ -391,25 +529,73 @@ pub mod c {
                 .map(|b| b.0.keys().cloned().collect())
                 .unwrap_or_default();
 
-            if let Some((row, position_in_row)) = button_info {
-                let current_pos = ButtonPosition {
-                    view: layout.state.current_view.clone(),
-                    row,
-                    position_in_row,
-                };
-                
-                // Find buttons pressed for this touch but not at current position
-                let buttons_to_release: Vec<ButtonPosition> = pressed_for_sequence
-                    .iter()
-                    .filter(|p| p != &&current_pos)
-                    .cloned()
-                    .collect();
-                
-                let is_sliding = !buttons_to_release.is_empty();
-                
-                if is_sliding {
-                    // Release all buttons we're sliding off of
-                    for old_button in buttons_to_release {
+            // Skip button handling for touchpad (handled separately below)
+            // Also skip if this is a touchpad touch session
+            if !is_touchpad && !is_touchpad_touch {
+                if let Some(current_pos) = current_pos {
+                    // Find buttons pressed for this touch but not at current position
+                    let buttons_to_release: Vec<ButtonPosition> = pressed_for_sequence
+                        .iter()
+                        .filter(|p| p != &&current_pos)
+                        .cloned()
+                        .collect();
+                    
+                    let is_sliding = !buttons_to_release.is_empty();
+                    
+                    if is_sliding {
+                        // Release all buttons we're sliding off of
+                        for old_button in buttons_to_release {
+                            seat::handle_release_key(
+                                layout,
+                                &mut submission,
+                                Some(&ui_backend),
+                                time,
+                                Some((&popover_state.clone(), app_state.clone())),
+                                &old_button,
+                            );
+                            // Update tracking
+                            layout.state.active_buttons_by_sequence
+                                .get_mut(&touch_sequence)
+                                .and_then(|b| b.0.remove(&old_button));
+                        }
+                    }
+                    
+                    // Determine if we need to press a new button
+                    let button_already_pressed = {
+                        let state = layout.state.active_buttons.get(&current_pos);
+                        matches!(state, KeyState { pressed: PressType::Pressed })
+                    };
+                    
+                    let should_press_new = if button_already_pressed {
+                        false // Already pressed by some touch
+                    } else if is_sliding {
+                        // We slid to a different button - respect allow_sliding setting
+                        allow_sliding
+                    } else {
+                        // Not sliding - check if this is a first press for this touch
+                        // If pressed_for_sequence is empty:
+                        // - If the sequence exists in the map: we released without pressing (allow_sliding=false case)
+                        // - If the sequence doesn't exist: first press for this touch
+                        let sequence_exists = layout.state.active_buttons_by_sequence.contains_key(&touch_sequence);
+                        pressed_for_sequence.is_empty() && !sequence_exists
+                    };
+                    
+                    if should_press_new {
+                        seat::handle_press_key(
+                            layout,
+                            &mut submission,
+                            time,
+                            &current_pos,
+                            touch_sequence,
+                        );
+                        unsafe {
+                            eek_gtk_keyboard_emit_feedback(ui_keyboard);
+                        }
+                    }
+                } else if !pressed_for_sequence.is_empty() {
+                    // We're not over any button, but this touch had pressed buttons
+                    // Release all buttons for this touch sequence
+                    for old_button in pressed_for_sequence.clone() {
                         seat::handle_release_key(
                             layout,
                             &mut submission,
@@ -418,64 +604,84 @@ pub mod c {
                             Some((&popover_state.clone(), app_state.clone())),
                             &old_button,
                         );
-                        // Update tracking
                         layout.state.active_buttons_by_sequence
                             .get_mut(&touch_sequence)
                             .and_then(|b| b.0.remove(&old_button));
                     }
+                    // Clean up sequence state since we released everything
+                    layout.state.active_buttons_by_sequence.remove(&touch_sequence);
                 }
-                
-                // Determine if we need to press a new button
-                let button_already_pressed = {
-                    let state = layout.state.active_buttons.get(&current_pos);
-                    matches!(state, KeyState { pressed: PressType::Pressed })
-                };
-                
-                let should_press_new = if button_already_pressed {
-                    false // Already pressed by some touch
-                } else if is_sliding {
-                    // We slid to a different button - respect allow_sliding setting
-                    allow_sliding
+            }
+
+            // Handle touchpad drag movement with two-finger scrolling support
+            // Check finger count first (before mutable borrow)
+            let finger_count = layout.state.touchpad_state.len();
+
+            if let Some(touchpad_state) = layout.state.touchpad_state.get_mut(&touch_sequence) {
+                // Check if we have a touchpad button and if current position is within it
+                let inside_touchpad = if let Some(ref button_pos) = touchpad_state.touchpad_button {
+                    if let Some((offset, btn)) = layout.shape.find_button_place(button_pos) {
+                        let bounds = c::Bounds {
+                            x: offset.x,
+                            y: offset.y,
+                            width: btn.size.width,
+                            height: btn.size.height,
+                        };
+                        bounds.contains(&point)
+                    } else {
+                        false
+                    }
                 } else {
-                    // Not sliding - check if this is a first press for this touch
-                    // If pressed_for_sequence is empty:
-                    // - If the sequence exists in the map: we released without pressing (allow_sliding=false case)
-                    // - If the sequence doesn't exist: first press for this touch
-                    let sequence_exists = layout.state.active_buttons_by_sequence.contains_key(&touch_sequence);
-                    pressed_for_sequence.is_empty() && !sequence_exists
+                    true // No button tracked, assume inside
                 };
-                
-                if should_press_new {
-                    seat::handle_press_key(
-                        layout,
-                        &mut submission,
-                        time,
-                        &current_pos,
-                        touch_sequence,
-                    );
-                    unsafe {
-                        eek_gtk_keyboard_emit_feedback(ui_keyboard);
+
+                if inside_touchpad {
+                    let current_x = point.x as i32;
+                    let current_y = point.y as i32;
+
+                    if finger_count >= 2 && !touchpad_state.scrolling {
+                        // Enable scrolling mode when two fingers are on the touchpad
+                        touchpad_state.scrolling = true;
+                        touchpad_state.prev_wheel_y = current_y;
+                    }
+
+                    if touchpad_state.scrolling {
+                        // Two-finger scroll: use vertical movement for scrolling
+                        // Calculate delta as the movement of the current finger
+                        let dy = current_y - touchpad_state.prev_y;
+
+                        if dy != 0 {
+                            if let Some(ref mut mouse_backend) = submission.mouse_backend {
+                                mouse_backend.scroll(dy, 0); // Vertical scroll
+                            }
+                        }
+
+                        touchpad_state.prev_y = current_y;
+                    } else {
+                        // Single finger: mouse movement
+                        let dx = current_x - touchpad_state.prev_x;
+                        let dy = current_y - touchpad_state.prev_y;
+
+                        if dx != 0 || dy != 0 {
+                            if let Some(ref mut mouse_backend) = submission.mouse_backend {
+                                mouse_backend.move_mouse(dx, dy);
+                            }
+                        }
+
+                        touchpad_state.prev_x = current_x;
+                        touchpad_state.prev_y = current_y;
+                    }
+                } else {
+                    // Finger left the touchpad area - mark session as ended
+                    touchpad_state.ended = true;
+
+                    // If we were scrolling (two-finger), disable it
+                    if touchpad_state.scrolling {
+                        touchpad_state.scrolling = false;
                     }
                 }
-            } else if !pressed_for_sequence.is_empty() {
-                // We're not over any button, but this touch had pressed buttons
-                // Release all buttons for this touch sequence
-                for old_button in pressed_for_sequence.clone() {
-                    seat::handle_release_key(
-                        layout,
-                        &mut submission,
-                        Some(&ui_backend),
-                        time,
-                        Some((&popover_state.clone(), app_state.clone())),
-                        &old_button,
-                    );
-                    layout.state.active_buttons_by_sequence
-                        .get_mut(&touch_sequence)
-                        .and_then(|b| b.0.remove(&old_button));
-                }
-                // Clean up sequence state since we released everything
-                layout.state.active_buttons_by_sequence.remove(&touch_sequence);
             }
+
             drawing::queue_redraw(ui_keyboard);
         }
 
@@ -843,6 +1049,13 @@ pub struct LayoutState {
     /// together with the button position that drives each one
     /// (so we can tell whether the key is still held down via multitouch).
     pub latching_states: HashMap<Modifier, (ButtonPosition, LatchingState)>,
+
+    /// Touchpad state for touchpad button emulation
+    pub touchpad_state: HashMap<u32, TouchpadState>,
+    
+    /// Track two-finger tap state: stores the timestamp of the last two-finger tap detected
+    /// Used to prevent duplicate click events when both fingers lift
+    pub two_finger_tap_timestamp: u32,
 }
 
 /// A builder structure for picking up layout data from storage
@@ -987,6 +1200,8 @@ impl Layout {
                 active_buttons_by_sequence: HashMap::new(),
                 latching_states: HashMap::new(),
                 used_while_held: HashSet::new(),
+                touchpad_state: HashMap::new(),
+                two_finger_tap_timestamp: 0,
             },
         }
     }
@@ -1554,6 +1769,8 @@ mod test {
                 active_buttons_by_sequence: HashMap::new(),
                 latching_states: HashMap::new(),
                 used_while_held: HashSet::new(),
+                touchpad_state: HashMap::new(),
+                two_finger_tap_timestamp: 0,
             },
             shape: LayoutData {
                 keymaps: Vec::new(),
@@ -1635,8 +1852,10 @@ mod test {
                 view_latched: LatchedState::Not,
                 active_buttons: ActiveButtons(HashMap::new()),
                 active_buttons_by_sequence: HashMap::new(),
-                used_while_held: HashSet::new(),
                 latching_states: HashMap::new(),
+                used_while_held: HashSet::new(),
+                touchpad_state: HashMap::new(),
+                two_finger_tap_timestamp: 0,
             },
             shape: LayoutData {
                 keymaps: Vec::new(),
@@ -1711,6 +1930,8 @@ mod test {
                 used_while_held: HashSet::new(),
                 active_buttons_by_sequence: HashMap::new(),
                 latching_states: HashMap::new(),
+                touchpad_state: HashMap::new(),
+                two_finger_tap_timestamp: 0,
             },
             shape: LayoutData {
                 keymaps: Vec::new(),

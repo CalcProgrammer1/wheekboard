@@ -53,6 +53,9 @@ pub enum Action {
     Erase,
     /// Mouse button click (left/middle/right)
     MouseClick(crate::mouse::MouseButton),
+    /// Touchpad emulation - treat this key area as a touchpad mouse
+    /// The key provides touch tracking for mouse movement and clicks
+    Touchpad,
     ShowPreferences,
 }
 

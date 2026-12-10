@@ -52,17 +52,18 @@ impl MouseInputBackend for UinputMouseBackend {
     
     fn press(&mut self, button: MouseButton) {
         let code = button.to_evdev_code();
-        let pressed = !self.pressed_buttons.contains(&code);
-        let _ = self.send_button(code, pressed);
-        if pressed {
+        if !self.pressed_buttons.contains(&code) {
+            let _ = self.send_button(code, true);
             self.pressed_buttons.insert(code);
         }
     }
     
     fn release(&mut self, button: MouseButton) {
         let code = button.to_evdev_code();
-        let _ = self.send_button(code, false);
-        self.pressed_buttons.remove(&code);
+        if self.pressed_buttons.contains(&code) {
+            let _ = self.send_button(code, false);
+            self.pressed_buttons.remove(&code);
+        }
     }
     
     fn move_mouse(&mut self, dx: i32, dy: i32) {

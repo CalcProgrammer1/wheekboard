@@ -108,6 +108,9 @@ enum Action {
     /// Mouse button click
     #[serde(rename="mouse_click")]
     MouseClick(crate::mouse::MouseButton),
+    /// Touchpad emulation - treat key area as touchpad
+    #[serde(rename="touchpad")]
+    Touchpad,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -424,6 +427,7 @@ fn create_action<H: logging::Handler>(
             },
         },
         SubmitData::Action(Action::MouseClick(button)) => action::Action::MouseClick(button),
+        SubmitData::Action(Action::Touchpad) => action::Action::Touchpad,
         SubmitData::Keysym(keysym) => crate::action::Action::Submit {
             text: None,
             keys: vec!(crate::action::KeySym(
