@@ -348,6 +348,53 @@ cat > "${APPDIR}/AppRun" <<'APPRUN'
 APPDIR="$(cd "$(dirname "$0")" && pwd)"
 LIBDIR="$APPDIR/usr/lib/@MULTIARCH@"
 
+# Handle --setup argument
+if [ "$1" = "--setup" ]; then
+    # Determine the actual AppImage/executable path
+    if [ -n "${APPIMAGE:-}" ] && [ -f "$APPIMAGE" ]; then
+        APP_ACTUAL_PATH="$APPIMAGE"
+    else
+        APP_ACTUAL_PATH="$APPDIR/AppRun"
+    fi
+    
+    DESKTOP_DIR="${XDG_DATA_HOME:-$HOME/.local/share/applications}"
+    mkdir -p "${DESKTOP_DIR}"
+    
+    printf '[Desktop Entry]
+Name=Wheekboard
+GenericName=On-Screen Keyboard
+Comment=Wayland on-screen virtual keyboard
+Exec=%s
+Icon=input-keyboard-symbolic
+Terminal=false
+Type=Application
+Categories=Utility;GTK;
+Keywords=keyboard;onscreen;wayland;
+X-KDE-Wayland-VirtualKeyboard=true
+X-KDE-Wayland-Interfaces=zwp_input_method_v1
+X-GNOME-Provides=inputmethod
+
+' "$APP_ACTUAL_PATH" > "${DESKTOP_DIR}/wheekboard.desktop"
+    
+    printf '[Desktop Entry]
+Name=Wheekboard (uinput)
+GenericName=On-Screen Keyboard
+Comment=Wayland on-screen virtual keyboard
+Exec=%s --backend uinput
+Icon=input-keyboard-symbolic
+Terminal=false
+Type=Application
+Categories=Utility;GTK;
+Keywords=keyboard;onscreen;wayland;
+X-KDE-Wayland-VirtualKeyboard=true
+X-GNOME-Provides=inputmethod
+
+' "$APP_ACTUAL_PATH" > "${DESKTOP_DIR}/wheekboard-uinput.desktop"
+    
+    echo "Installed desktop files to ${DESKTOP_DIR}"
+    exit 0
+fi
+
 # Make the bundled GTK3/GLib/Wayland/etc. libraries take precedence.
 export LD_LIBRARY_PATH="$LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
@@ -428,6 +475,24 @@ OnlyShowIn=Phosh;KDE;
 X-KDE-Wayland-VirtualKeyboard=true
 X-GNOME-Provides=inputmethod
 DESKTOP2
+
+# ---------------------------------------------------------------------------
+# Step 4b: Create wheekboard-uinput desktop file
+# ---------------------------------------------------------------------------
+cat > "${APPDIR}/usr/share/applications/wheekboard-uinput.desktop" <<'DESKTOP3'
+[Desktop Entry]
+Name=Wheekboard (uinput)
+GenericName=On-Screen Keyboard
+Comment=Wayland on-screen virtual keyboard
+Exec=wheekboard --backend uinput
+Icon=input-keyboard-symbolic
+Terminal=false
+Type=Application
+Categories=Utility;GTK;
+Keywords=keyboard;onscreen;wayland;
+X-KDE-Wayland-VirtualKeyboard=true
+X-GNOME-Provides=inputmethod
+DESKTOP3
 
 # ---------------------------------------------------------------------------
 # Step 5: Verify the AppDir runs
