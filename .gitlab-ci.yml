@@ -127,7 +127,7 @@ build_appimage_amd64:
     APPVERSION: "1.44.0-alpha0"
   script:
     - apt-get -y update
-    - apt-get -y install wget
+    - apt-get -y install wget build-essential
     - |
       if [ ! -f appimagetool-x86_64.AppImage ]; then
         wget -q "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage"
@@ -154,7 +154,7 @@ build_appimage_arm64:
     APPVERSION: "1.44.0-alpha0"
   script:
     - apt-get -y update
-    - apt-get -y install wget
+    - apt-get -y install wget build-essential
     - |
       if [ ! -f appimagetool-aarch64.AppImage ]; then
         wget -q "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-aarch64.AppImage"
