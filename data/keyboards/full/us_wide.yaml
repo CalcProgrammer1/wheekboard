@@ -1,0 +1,115 @@
+---
+outlines:
+    default: { width: 60, height: 60 }
+    double: { width: 120, height: 60 }
+    spaceline: { width: 420, height: 60 }
+
+views:
+    base:
+        - "` 1 2 3 4 5 6 7 8 9 0 - = BackSpace"
+        - "Tab q w e r t y u i o p [ ] \\"
+        - "Shift a s d f g h j k l ; ' Return"
+        - "Upper z x c v b n m , . / ↑ Del"
+        - "Ctrl Fn Alt space Alt ← ↓ →"
+    upper:
+        - "~ ! @ # $ % ^ & * ( ) _ + BackSpace"
+        - "Tab Q W E R T Y U I O P { } |"
+        - "Esc A S D F G H J K L : \" Return"
+        - "Upper Z X C V B N M < > ? ↑ Del"
+        - "Ctrl Fn Alt space Alt ← ↓ →"
+    function:
+        - "Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 BackSpace"
+        - "Tab q w e r t y u i o p [ ] \\"
+        - "preferences a s d f g h j k l ; ' Return"
+        - "Upper z x c v b n m , . / ↑ Del"
+        - "Ctrl Fn Alt space Alt ← ↓ →"
+
+buttons:
+    Fn:
+        action:
+            locking:
+                lock_view: "function"
+                unlock_view: "base"
+        outline: "default"
+        label: "Fn"
+    Upper:
+        action:
+            locking:
+                lock_view: "upper"
+                unlock_view: "base"
+        outline: "double"
+        icon: "key-shift"
+    Shift:
+        latching_modifier: "Shift"
+        outline: "default"
+        label: "Sft"
+    Ctrl:
+        latching_modifier: "Control"
+        outline: "default"
+        label: "Ctrl"
+    Alt:
+        latching_modifier: "Alt"
+        outline: "default"
+        label: "Alt"
+    BackSpace:
+        outline: "default"
+        icon: "edit-clear-symbolic"
+        action: "erase"
+    preferences:
+        action: "show_prefs"
+        outline: "default"
+        icon: "keyboard-mode-symbolic"
+    space:
+        outline: "spaceline"
+        label: " "
+        text: " "
+    Return:
+        outline: "double"
+        icon: "key-enter"
+        keysym: "Return"
+    F1:
+        keysym: "F1"
+    F2:
+        keysym: "F2"
+    F3:
+        keysym: "F3"
+    F4:
+        keysym: "F4"
+    F5:
+        keysym: "F5"
+    F6:
+        keysym: "F6"
+    F7:
+        keysym: "F7"
+    F8:
+        keysym: "F8"
+    F9:
+        keysym: "F9"
+    F10:
+        keysym: "F10"
+    F11:
+        keysym: "F11"
+    F12:
+        keysym: "F12"
+    Esc:
+        keysym: "Escape"
+    Home:
+        keysym: "Home"
+    End:
+        keysym: "End"
+    Del:
+        keysym: "Delete"
+    PgUp:
+        keysym: "Page_Up"
+    PgDn:
+        keysym: "Page_Down"
+    Tab:
+        keysym: "Tab"
+    "↑":
+        keysym: "Up"
+    "↓":
+        keysym: "Down"
+    "←":
+        keysym: "Left"
+    "→":
+        keysym: "Right"

@@ -201,6 +201,12 @@ static KEYBOARDS: &[(&'static str, &'static str)] = &[
 
     ("terminal/ch+fr", include_str!("../data/keyboards/terminal/de.yaml")),
     ("terminal/ch+fr_wide", include_str!("../data/keyboards/terminal/de_wide.yaml")),
+
+    ("full/us", include_str!("../data/keyboards/full/us.yaml")),
+    ("full/us_wide", include_str!("../data/keyboards/full/us_wide.yaml")),
+
+    ("full_compact/us", include_str!("../data/keyboards/full_compact/us.yaml")),
+    ("full_compact/us_wide", include_str!("../data/keyboards/full_compact/us_wide.yaml")),
 ];
 
 pub fn get_keyboard(needle: &str) -> Option<&'static str> {
@@ -210,6 +216,8 @@ pub fn get_keyboard(needle: &str) -> Option<&'static str> {
 static OVERLAY_NAMES: &[&'static str] = &[
     "emoji",
     "terminal",
+    "full",
+    "full_compact",
 ];
 
 pub fn get_overlays() -> Vec<&'static str> {

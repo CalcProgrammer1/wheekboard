@@ -3,6 +3,18 @@
   <menu id="app-menu">
     <item>
       <!-- translators: This is a emmoji keyboard layout -->
+      <attribute name="label" translatable="yes">Full</attribute>
+      <attribute name="action">layout</attribute>
+      <attribute name="target">full</attribute>
+    </item>
+    <item>
+      <!-- translators: This is a emmoji keyboard layout -->
+      <attribute name="label" translatable="yes">Full Compact</attribute>
+      <attribute name="action">layout</attribute>
+      <attribute name="target">full_compact</attribute>
+    </item>
+    <item>
+      <!-- translators: This is a emmoji keyboard layout -->
       <attribute name="label" translatable="yes">Emoji</attribute>
       <attribute name="action">layout</attribute>
       <attribute name="target">emoji</attribute>
