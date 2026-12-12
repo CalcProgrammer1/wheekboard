@@ -42,12 +42,16 @@ uinput_send_key(int fd, uint32_t code, uint32_t state) {
     ev.type = EV_KEY;
     ev.code = code;
     ev.value = state;
-    write(fd, &ev, sizeof(ev));
+    if (write(fd, &ev, sizeof(ev)) < 0) {
+        return;
+    }
     memset(&ev, 0, sizeof(ev));
     ev.type = EV_SYN;
     ev.code = SYN_REPORT;
     ev.value = 0;
-    write(fd, &ev, sizeof(ev));
+    if (write(fd, &ev, sizeof(ev)) < 0) {
+        return;
+    }
 }
 
 void

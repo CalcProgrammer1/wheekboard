@@ -1,0 +1,77 @@
+# wheekboard.spec - RPM spec file for wheekboard
+# An on-screen keyboard for Wayland
+#
+# Note: Build uses meson with explicit commands
+
+Name:           wheekboard
+Version:        1.44.0
+Release:        1.alpha0%{?dist}
+Summary:        On-screen keyboard for Wayland
+
+License:        GPLv3+
+URL:            https://gitlab.gnome.org/World/Phosh/squeekboard
+Source0:        %{name}-%{version}.tar.gz
+
+# Build dependencies for Meson/Rust project
+BuildRequires:  meson
+BuildRequires:  ninja-build
+BuildRequires:  pkgconfig
+BuildRequires:  cargo
+BuildRequires:  rust
+
+# C library dependencies
+BuildRequires:  libbsd
+BuildRequires:  libbsd-devel
+BuildRequires:  glib2-devel
+BuildRequires:  gtk3-devel
+BuildRequires:  gnome-desktop3-devel
+BuildRequires:  wayland-devel
+BuildRequires:  libxkbcommon-devel
+
+# Optional: libfeedback is Purism-specific for haptic feedback
+# BuildRequires:  libfeedback-devel
+
+# Additional build deps
+BuildRequires:  wayland-protocols-devel
+
+# Runtime dependencies
+Requires:       glib2
+Requires:       gtk3
+Requires:       libxkbcommon
+Requires:       hicolor-icon-theme
+Requires:       fontconfig
+
+%description
+wheekboard is an on-screen keyboard for Wayland, primarily designed for
+smartphones, tablets, handhelds, and other devices with touchscreens.
+
+%prep
+%autosetup -n %{name}-%{version}
+
+%build
+meson setup builddir \
+    --prefix=%{_prefix} \
+    --libdir=%{_libdir} \
+    --buildtype=plain \
+    -Dfind_orphans=true \
+    --werror
+meson compile -C builddir
+
+%install
+meson install -C builddir --destdir %{buildroot}
+rm -f %{buildroot}%{_datadir}/glib-2.0/schemas/gschemas.compiled
+%find_lang %{name}
+
+# Files for main package
+%files -f %{name}.lang
+%license COPYING
+%doc README.md NEWS AUTHORS
+%{_bindir}/wheekboard
+%{_bindir}/wheekboard-entry
+%{_bindir}/wheekboard-test-layout
+%{_datadir}/applications/com.gitlab.CalcProgrammer1.Wheekboard.desktop
+%{_datadir}/glib-2.0/schemas/com.gitlab.CalcProgrammer1.Wheekboard.gschema.xml
+
+%changelog
+* Fri Dec 11 2026 Adam Honse <calcprogrammer1@gmail.com> - 1.44.0-1.alpha0
+- Initial RPM packaging

@@ -171,6 +171,62 @@ build_appimage_arm64:
       - main
       - tags
 
+# RPM build jobs - use Fedora for RPM packaging
+# These jobs override the global before_script (which uses apt-get) by setting before_script: []
+# RPM build jobs - use Fedora for RPM packaging
+# These jobs override the global before_script (which uses apt-get) by setting before_script: []
+build_rpm_x86_64:
+  stage: build
+  tags:
+    - linux
+    - amd64
+  image: fedora:42
+  before_script: []
+  variables:
+    RPM_VERSION: "1.44.0"
+  script:
+    - dnf -y update
+    - dnf -y install rpm-build rpmdevtools dnf5-plugins
+    - dnf -y builddep rpm/wheekboard.spec
+    - rpmdev-setuptree
+    - tar --exclude='.git' --exclude='rpmbuild' -czf ~/rpmbuild/SOURCES/wheekboard-${RPM_VERSION}.tar.gz --transform "s/^./wheekboard-${RPM_VERSION}/" .
+    - rpmbuild -bb rpm/wheekboard.spec
+    - cp ~/rpmbuild/RPMS/x86_64/*.rpm .
+  artifacts:
+    paths:
+      - '*.rpm'
+    expire_in: 1 week
+  only:
+    refs:
+      - main
+      - tags
+
+build_rpm_arm64:
+  stage: build
+  tags:
+    - linux
+    - arm64
+  image: fedora:42
+  before_script: []
+  variables:
+    RPM_VERSION: "1.44.0"
+  script:
+    - dnf -y update
+    - dnf -y install rpm-build rpmdevtools dnf5-plugins
+    - dnf -y builddep rpm/wheekboard.spec
+    - rpmdev-setuptree
+    - tar --exclude='.git' --exclude='rpmbuild' -czf ~/rpmbuild/SOURCES/wheekboard-${RPM_VERSION}.tar.gz --transform "s/^./wheekboard-${RPM_VERSION}/" .
+    - rpmbuild -bb rpm/wheekboard.spec
+    - cp ~/rpmbuild/RPMS/aarch64/*.rpm .
+  artifacts:
+    paths:
+      - '*.rpm'
+    expire_in: 1 week
+  only:
+    refs:
+      - main
+      - tags
+
 pages:
   stage: deploy
   needs:
