@@ -36,7 +36,7 @@ squeekboard_resources = gnome.compile_resources(
 desktopconf = configuration_data()
 desktopconf.set('bindir', bindir)
 
-desktop_file = 'com.gitlab.CalcProgrammer1.Wheekboard.desktop'
+desktop_file = 'wheekboard.desktop'
 
 i18n.merge_file(
     input: configure_file(
@@ -45,6 +45,21 @@ i18n.merge_file(
       configuration: desktopconf
     ),
     output: desktop_file,
+    po_dir: '../po',
+    install: true,
+    install_dir: desktopdir,
+    type: 'desktop'
+)
+
+uinput_desktop_file = 'wheekboard-uinput.desktop'
+
+i18n.merge_file(
+    input: configure_file(
+      input: uinput_desktop_file + '.in.in',
+      output: uinput_desktop_file + '.in',
+      configuration: desktopconf
+    ),
+    output: uinput_desktop_file,
     po_dir: '../po',
     install: true,
     install_dir: desktopdir,

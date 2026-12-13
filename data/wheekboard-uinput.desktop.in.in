@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Wheekboard (uinput)
+GenericName=On Screen Keyboard
+Comment=An on screen virtual keyboard
+Exec=@bindir@/wheekboard --backend uinput
+Icon=input-keyboard-symbolic
+Terminal=false
+Type=Application
+Categories=GTK;Utility;
+Keywords=keyboard;onscreen;wayland;
+X-KDE-Wayland-VirtualKeyboard=true
+X-GNOME-Provides=inputmethod

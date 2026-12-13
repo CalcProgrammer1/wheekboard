@@ -69,7 +69,8 @@ rm -f %{buildroot}%{_datadir}/glib-2.0/schemas/gschemas.compiled
 %{_bindir}/wheekboard
 %{_bindir}/wheekboard-entry
 %{_bindir}/wheekboard-test-layout
-%{_datadir}/applications/com.gitlab.CalcProgrammer1.Wheekboard.desktop
+%{_datadir}/applications/wheekboard.desktop
+%{_datadir}/applications/wheekboard-uinput.desktop
 %{_datadir}/glib-2.0/schemas/com.gitlab.CalcProgrammer1.Wheekboard.gschema.xml
 
 %changelog

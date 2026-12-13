@@ -1,0 +1,17 @@
+[Desktop Entry]
+Name=Wheekboard
+GenericName=On Screen Keyboard
+Comment=An on screen virtual keyboard
+Exec=@bindir@/wheekboard
+Icon=input-keyboard-symbolic
+Terminal=false
+Type=Application
+NoDisplay=true
+Categories=GTK;Utility;
+OnlyShowIn=Phosh;KDE;
+X-KDE-Wayland-VirtualKeyboard=true
+X-Phosh-UsesFeedback=true
+X-GNOME-Autostart-Phase=Panel
+X-GNOME-Provides=inputmethod
+X-GNOME-Autostart-Notify=true
+X-GNOME-AutoRestart=true

@@ -357,39 +357,23 @@ if [ "$1" = "--setup" ]; then
         APP_ACTUAL_PATH="$APPDIR/AppRun"
     fi
     
-    DESKTOP_DIR="${XDG_DATA_HOME:-$HOME/.local/share/applications}"
+    DESKTOP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
     mkdir -p "${DESKTOP_DIR}"
     
-    printf '[Desktop Entry]
-Name=Wheekboard
-GenericName=On-Screen Keyboard
-Comment=Wayland on-screen virtual keyboard
-Exec=%s
-Icon=input-keyboard-symbolic
-Terminal=false
-Type=Application
-Categories=Utility;GTK;
-Keywords=keyboard;onscreen;wayland;
-X-KDE-Wayland-VirtualKeyboard=true
-X-KDE-Wayland-Interfaces=zwp_input_method_v1
-X-GNOME-Provides=inputmethod
-
-' "$APP_ACTUAL_PATH" > "${DESKTOP_DIR}/wheekboard.desktop"
-    
-    printf '[Desktop Entry]
-Name=Wheekboard (uinput)
-GenericName=On-Screen Keyboard
-Comment=Wayland on-screen virtual keyboard
-Exec=%s --backend uinput
-Icon=input-keyboard-symbolic
-Terminal=false
-Type=Application
-Categories=Utility;GTK;
-Keywords=keyboard;onscreen;wayland;
-X-KDE-Wayland-VirtualKeyboard=true
-X-GNOME-Provides=inputmethod
-
-' "$APP_ACTUAL_PATH" > "${DESKTOP_DIR}/wheekboard-uinput.desktop"
+    # Copy desktop files from AppDir and update Exec path for AppImage
+    if [ -f "${APPDIR}/usr/share/applications/wheekboard.desktop" ]; then
+        cp "${APPDIR}/usr/share/applications/wheekboard.desktop" "${DESKTOP_DIR}/wheekboard.desktop"
+        # Replace Exec=wheekboard with the actual AppImage path
+        sed -i "s|^Exec=wheekboard\$|Exec=${APP_ACTUAL_PATH}|g" "${DESKTOP_DIR}/wheekboard.desktop"
+        # Remove NoDisplay=true and OnlyShowIn so the file shows up in application menus
+        sed -i '/^NoDisplay=true$/d' "${DESKTOP_DIR}/wheekboard.desktop"
+        sed -i '/^OnlyShowIn=/d' "${DESKTOP_DIR}/wheekboard.desktop"
+    fi
+    if [ -f "${APPDIR}/usr/share/applications/wheekboard-uinput.desktop" ]; then
+        cp "${APPDIR}/usr/share/applications/wheekboard-uinput.desktop" "${DESKTOP_DIR}/wheekboard-uinput.desktop"
+        # Replace Exec=wheekboard --backend uinput with the actual AppImage path
+        sed -i "s|^Exec=wheekboard --backend uinput\$|Exec=${APP_ACTUAL_PATH} --backend uinput|g" "${DESKTOP_DIR}/wheekboard-uinput.desktop"
+    fi
     
     echo "Installed desktop files to ${DESKTOP_DIR}"
     exit 0
@@ -444,10 +428,27 @@ chmod +x "${APPDIR}/AppRun"
 sed -i "s|@MULTIARCH@|${MULTIARCH}|g" "${APPDIR}/AppRun"
 
 # ---------------------------------------------------------------------------
-# Step 4: Write desktop files
+# Step 4: Copy desktop files from meson build and adapt for AppImage
 # ---------------------------------------------------------------------------
-echo "==> Writing desktop files"
-cat > "${APPDIR}/${APPNAME}.desktop" <<'DESKTOP'
+echo "==> Copying desktop files from meson build"
+
+# Copy the main desktop file and adapt Exec path for AppImage
+cp "${BUILD_DIR}/data/wheekboard.desktop" \
+   "${APPDIR}/usr/share/applications/"
+# Replace any /usr/.../wheekboard with wheekboard (AppImage uses relative path)
+sed -i 's|^Exec=/.*/wheekboard|Exec=wheekboard|g' \
+    "${APPDIR}/usr/share/applications/wheekboard.desktop"
+
+# Copy the uinput desktop file and adapt Exec path for AppImage
+cp "${BUILD_DIR}/data/wheekboard-uinput.desktop" \
+   "${APPDIR}/usr/share/applications/"
+sed -i 's|^Exec=/.*/wheekboard|Exec=wheekboard|g' \
+    "${APPDIR}/usr/share/applications/wheekboard-uinput.desktop"
+
+# Create the wheekboard.desktop wrapper for appimagetool (desktop file at AppDir root)
+# This is required for appimagetool to create proper desktop integration
+# The root desktop file should be user-visible (no NoDisplay, no OnlyShowIn)
+cat > "${APPDIR}/wheekboard.desktop" <<'DESKTOP'
 [Desktop Entry]
 Name=Wheekboard
 GenericName=On-Screen Keyboard
@@ -459,40 +460,6 @@ Type=Application
 Categories=Utility;GTK;
 Keywords=keyboard;onscreen;wayland;
 DESKTOP
-
-cat > "${APPDIR}/usr/share/applications/com.gitlab.CalcProgrammer1.Wheekboard.desktop" <<'DESKTOP2'
-[Desktop Entry]
-Name=Wheekboard
-GenericName=On-Screen Keyboard
-Comment=Wayland on-screen virtual keyboard
-Exec=wheekboard
-Icon=input-keyboard-symbolic
-Terminal=false
-Type=Application
-Categories=Utility;GTK;
-NoDisplay=true
-OnlyShowIn=Phosh;KDE;
-X-KDE-Wayland-VirtualKeyboard=true
-X-GNOME-Provides=inputmethod
-DESKTOP2
-
-# ---------------------------------------------------------------------------
-# Step 4b: Create wheekboard-uinput desktop file
-# ---------------------------------------------------------------------------
-cat > "${APPDIR}/usr/share/applications/wheekboard-uinput.desktop" <<'DESKTOP3'
-[Desktop Entry]
-Name=Wheekboard (uinput)
-GenericName=On-Screen Keyboard
-Comment=Wayland on-screen virtual keyboard
-Exec=wheekboard --backend uinput
-Icon=input-keyboard-symbolic
-Terminal=false
-Type=Application
-Categories=Utility;GTK;
-Keywords=keyboard;onscreen;wayland;
-X-KDE-Wayland-VirtualKeyboard=true
-X-GNOME-Provides=inputmethod
-DESKTOP3
 
 # ---------------------------------------------------------------------------
 # Step 5: Verify the AppDir runs
