@@ -53,11 +53,15 @@ build_meson:
     variables:
       - $PKG_ONLY == "1"
 
-build_deb:
-  allow_failure: true
-  tags:
-    - aarch64
+# Debian build jobs - run on Debian Trixie docker images
+# Jobs run on runners tagged with the appropriate architecture
+# Uses runner tags (trixie, amd64/arm64) to identify the target platform
+build_deb_amd64:
   stage: build
+  tags:
+    - linux
+    - amd64
+  image: debian:trixie
   artifacts:
     paths:
       - '*.deb'
@@ -69,9 +73,40 @@ build_deb:
     - VER=$(dpkg-parsechangelog -SVersion)
     - DEBFULLNAME="Librem5 CI"
     - EMAIL="librem5-builds@lists.community.puri.sm"
+    - MSG="${MSG:-Automated Debian CI build}"
     - dch -v"$VER+librem5ci$CI_PIPELINE_ID.$REV" "$MSG"
     - debuild -i -us -uc -b
     - cp ../*.deb .
+  only:
+    refs:
+      - main
+      - tags
+
+build_deb_arm64:
+  stage: build
+  tags:
+    - linux
+    - arm64
+  image: debian:trixie
+  artifacts:
+    paths:
+      - '*.deb'
+  script:
+    - rm -f ../*.deb
+    - apt-get -y build-dep .
+    - apt-get -y install devscripts
+    - REV=$(git log -1 --format=%h)
+    - VER=$(dpkg-parsechangelog -SVersion)
+    - DEBFULLNAME="Librem5 CI"
+    - EMAIL="librem5-builds@lists.community.puri.sm"
+    - MSG="${MSG:-Automated Debian CI build}"
+    - dch -v"$VER+librem5ci$CI_PIPELINE_ID.$REV" "$MSG"
+    - debuild -i -us -uc -b
+    - cp ../*.deb .
+  only:
+    refs:
+      - main
+      - tags
 
 build_reference:
   stage: build

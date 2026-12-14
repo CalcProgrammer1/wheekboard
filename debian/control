@@ -1,7 +1,7 @@
 Source: wheekboard
 Section: x11
 Priority: optional
-Maintainer: Dorota Czaplejewicz <dorota.czaplejewicz@puri.sm>
+Maintainer: Adam Honse <calcprogrammer1@gmail.com>
 Build-Depends:
  cargo,
  debhelper-compat (= 13),
@@ -41,7 +41,7 @@ Build-Depends:
  rustc,
  wayland-protocols (>= 1.14),
 Standards-Version: 4.1.3
-Homepage: https://gitlab.gnome.org/World/Phosh/squeekboard
+Homepage: https://gitlab.com/CalcProgrammer1/wheekboard
 Rules-Requires-Root: no
 
 Package: wheekboard
@@ -65,8 +65,8 @@ Depends:
  python3-gi,
  ${shlibs:Depends},
  ${misc:Depends},
-Description: Resources for making Squeekboard layouts
- Tools for creating and testing Squeekboard layouts:
+Description: Resources for making Wheekboard layouts
+ Tools for creating and testing Wheekboard layouts:
  .
   * wheekboard-entry
   * wheekboard-test-layout

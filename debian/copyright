@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: squeekboard
-Source: https://gitlab.gnome.org/World/Phosh/squeekboard
+Upstream-Name: wheekboard
+Source: https://gitlab.com/CalcProgrammer1/wheekboard
 
 Files: *
 Copyright: 2010-2011 Daiki Ueno <ueno@unixuser.org>
