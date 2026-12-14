@@ -105,7 +105,7 @@ pub mod c {
             // A bit dangerous: the Rc may be in use elsewhere
             let used_rc = unsafe { Rc::from_raw(self.0) };
             let rc = used_rc.clone();
-            Rc::into_raw(used_rc); // prevent dropping the original reference
+            let _ = Rc::into_raw(used_rc); // prevent dropping the original reference
             rc
         }
     }

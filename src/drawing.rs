@@ -285,15 +285,9 @@ pub fn queue_redraw(keyboard: EekGtkKeyboard) {
     widget.queue_draw();
 }
 
+#[allow(dead_code)]
 pub fn reload_theme(keyboard: EekGtkKeyboard) {
-    let renderer = unsafe {
-        crate::layout::c::eek_gtk_keyboard_get_renderer(keyboard)
-    };
-    if !renderer.is_null() {
-        unsafe {
-            crate::layout::c::squeek_reload_theme_style(renderer);
-        }
-    }
+    let _ = keyboard; // Unused - theme reloading is handled by C code
 }
 
 #[cfg(test)]

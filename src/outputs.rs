@@ -580,6 +580,7 @@ impl Outputs {
     }
 
     /// Find an output by its name (e.g., "DP-1", "HDMI-A-0")
+    #[allow(dead_code)]
     pub fn find_by_name(&self, name: &str) -> Option<(OutputId, u32)> {
         self.outputs
             .iter()
@@ -595,6 +596,7 @@ impl Outputs {
     }
 
     /// Find an output by its global ID (numerical index)
+    #[allow(dead_code)]
     pub fn find_by_global_id(&self, global_id: u32) -> Option<OutputId> {
         self.outputs
             .iter()
@@ -608,6 +610,7 @@ impl Outputs {
     }
 
     /// Get all outputs with their names and global IDs
+    #[allow(dead_code)]
     pub fn list_outputs(&self) -> Vec<(OutputId, Option<String>, u32)> {
         self.outputs
             .iter()

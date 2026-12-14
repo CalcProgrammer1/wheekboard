@@ -516,7 +516,7 @@ fn create_button<H: logging::Handler>(
     data: Key,
     warning_handler: &mut H,
 ) -> crate::layout::Button {
-    let cname = CString::new(name.clone())
+    let cname = CString::new(name)
         .expect("Bad name");
     // don't remove, because multiple buttons with the same name are allowed
     let default_meta = ButtonMeta::default();

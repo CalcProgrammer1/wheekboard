@@ -63,16 +63,19 @@ pub mod c {
 
     extern "C" {
         #[allow(improper_ctypes)]
+        #[allow(dead_code)]
         pub fn eek_gtk_keyboard_emit_feedback(
             keyboard: EekGtkKeyboard,
         );
 
         #[allow(improper_ctypes)]
+        #[allow(dead_code)]
         pub fn eek_gtk_keyboard_get_renderer(
             keyboard: EekGtkKeyboard,
         ) -> *mut c_void;
 
         #[allow(improper_ctypes)]
+        #[allow(dead_code)]
         pub fn squeek_reload_theme_style(
             renderer: *mut c_void,
         );
@@ -216,7 +219,7 @@ pub mod c {
     #[no_mangle]
     pub extern "C"
     fn squeek_layout_free(layout: *mut Layout) {
-        unsafe { Box::from_raw(layout) };
+        unsafe { let _ = Box::from_raw(layout); };
     }
 
     /// Entry points for more complex procedures and algorithms which span multiple modules
@@ -606,12 +609,6 @@ impl Row {
 
         (&self.buttons[index].1, index)
     }
-}
-
-#[derive(Clone, Debug)]
-pub struct Spacing {
-    pub row: f64,
-    pub button: f64,
 }
 
 #[derive(Clone)]

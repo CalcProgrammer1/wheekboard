@@ -2,7 +2,6 @@
 
 use gio;
 use gtk;
-use std::ffi::CString;
 use std::cmp::Ordering;
 use crate::actors;
 use crate::data::loading;
@@ -24,6 +23,7 @@ use crate::logging::Warn;
 pub mod c {
     use std::os::raw::c_char;
 
+    #[allow(dead_code)]
     extern "C" {
         pub fn popover_open_settings_panel(panel: *const c_char);
         pub fn squeek_quit();
@@ -326,7 +326,7 @@ pub fn open_settings_dialog(backend_name: &'static str) {
         // Connect changes back to gsettings
         let settings_clone = settings.clone();
         scale.connect_value_changed(move |s| {
-            settings_clone.set_double("scale-in-horizontal-screen-orientation", s.value());
+            let _ = settings_clone.set_double("scale-in-horizontal-screen-orientation", s.value());
         });
         grid.attach(&scale, 1, row, 1, 1);
         row += 1;
@@ -342,7 +342,7 @@ pub fn open_settings_dialog(backend_name: &'static str) {
         scale.set_value(current);
         let settings_clone = settings.clone();
         scale.connect_value_changed(move |s| {
-            settings_clone.set_double("scale-in-vertical-screen-orientation", s.value());
+            let _ = settings_clone.set_double("scale-in-vertical-screen-orientation", s.value());
         });
         grid.attach(&scale, 1, row, 1, 1);
         row += 1;
@@ -401,7 +401,6 @@ pub fn open_settings_dialog(backend_name: &'static str) {
         let sw = gtk::Switch::new();
         settings.bind("allow-sliding", &sw, "active").build();
         grid.attach(&sw, 1, row, 1, 1);
-        row += 1;
     }
 
     dialog.connect_response(|d, _| {

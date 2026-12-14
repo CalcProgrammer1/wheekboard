@@ -232,6 +232,7 @@ impl TryFrom<u32> for ChangeCause {
 
 /// Describes the desired state of the input method as requested by the server
 #[derive(Clone)]
+#[allow(dead_code)]
 struct IMProtocolState {
     surrounding_text: CString,
     surrounding_cursor: u32,

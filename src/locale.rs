@@ -43,6 +43,7 @@ mod c {
 
 #[derive(Debug)]
 pub enum Error {
+    #[allow(dead_code)]
     StringConversion(Utf8Error),
     NoInfo,
 }

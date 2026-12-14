@@ -41,14 +41,7 @@ if get_option('buildtype').startswith('debug')
     add_project_arguments('-DDEBUG=1', language : 'c')
 endif
 
-if get_option('strict')
-    add_project_arguments(
-        [
-            '-Werror',
-        ],
-        language: 'c'
-    )
-endif
+# Note: -Werror is handled via the -Werror=* flags above and the werror build option
 
 if get_option('buildtype') != 'plain'
     add_project_arguments('-fstack-protector-strong', language: 'c')

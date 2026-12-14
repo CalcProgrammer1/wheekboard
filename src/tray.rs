@@ -22,10 +22,8 @@ const SNI_TITLE: &str = "Wheekboard";
 const SNI_STATUS_PASSIVE: &str = "passive";
 const SNI_ITEM_SERVICE: &str = "com.wheekboard.StatusNotifierItem";
 const SNI_ITEM_OBJECT_PATH: &str = "/StatusNotifierItem";
-const SNI_ITEM_INTERFACE: &str = "org.kde.StatusNotifierItem";
 
 // com.canonical.dbusmenu constants for the right-click menu.
-const DBUSMENU_INTERFACE: &str = "com.canonical.dbusmenu";
 const DBUSMENU_PATH: &str = "/StatusNotifierItemMenu";
 const DBUSMENU_VERSION: u32 = 3;
 const MENU_ROOT: i32 = 0;
@@ -409,7 +407,7 @@ impl SniItem {
         Ok(())
     }
 
-    fn secondary_activate(&self, x: i32, y: i32) -> fdo::Result<()> {
+    fn secondary_activate(&self, _x: i32, _y: i32) -> fdo::Result<()> {
         self.toggle_visibility();
         Ok(())
     }
@@ -418,7 +416,7 @@ impl SniItem {
         Ok(())
     }
 
-    fn scroll(&self, delta: i32, orientation: &str) -> fdo::Result<()> {
+    fn scroll(&self, _delta: i32, _orientation: &str) -> fdo::Result<()> {
         Ok(())
     }
 }

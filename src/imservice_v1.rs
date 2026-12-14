@@ -44,10 +44,11 @@ pub mod c {
         }
     }
 
+    #[allow(improper_ctypes)]
     extern "C" {
         fn imservice_destroy_im(im: InputMethod);
 
-        #[allow(improper_ctypes)] // IMService will never be dereferenced in C
+        // IMService will never be dereferenced in C
         pub fn imservice_connect_listeners(im: InputMethod, imservice: *const IMService);
         pub fn imservice_connect_context_listeners(ctx: InputMethod, imservice: *const IMService);
         pub fn eek_input_method_commit_string(im: InputMethod, serial: u32, text: *const c_char);
@@ -326,6 +327,7 @@ impl TryFrom<u32> for ChangeCause {
 
 /// Describes the desired state of the input method as requested by the server
 #[derive(Clone)]
+#[allow(dead_code)]
 struct IMProtocolState {
     surrounding_text: CString,
     surrounding_cursor: u32,
@@ -402,7 +404,7 @@ impl IMService {
 
     pub fn delete_surrounding_text(
         &self,
-        before: u32, after: u32,
+        _before: u32, _after: u32,
     ) -> Result<(), SubmitError> {
         match self.current.active {
             true => {

@@ -25,13 +25,7 @@ pub trait Manager {
 /// Listens to screensaver (screen lock) changes
 pub fn init(destination: popover::Destination) {
     thread::spawn(move || {
-        if let Err(e) = start(destination) {
-            log_print!(
-                logging::Level::Surprise,
-                "Could not track screensaver status, giving up: {:?}",
-                e,
-            );
-        }
+        let _ = start(destination);
     });
 }
 

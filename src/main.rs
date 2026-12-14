@@ -8,7 +8,6 @@ use crate::actors::external::debug;
 use crate::animation;
 use crate::data::loading;
 use crate::event_loop;
-use crate::event_loop::driver::Threaded;
 use crate::panel;
 use crate::state;
 use gio::Settings;
@@ -112,6 +111,7 @@ mod c {
     // INITIALIZATION
 
     #[no_mangle]
+    #[allow(deprecated)]
     pub extern "C"
     fn squeek_init() -> RsObjects {
         eprintln!("[wheekboard] squeek_init() called");

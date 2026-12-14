@@ -11,7 +11,6 @@ use crate::event_loop;
 use crate::event_loop::ActorState;
 use crate::imservice_v1::{ ContentHint, ContentPurpose };
 use crate::layout::ArrangementKind;
-use crate::logging;
 use crate::main;
 use crate::main::Commands;
 use crate::outputs;
