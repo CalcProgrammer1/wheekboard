@@ -262,6 +262,54 @@ build_rpm_arm64:
       - main
       - tags
 
+# Alpine build jobs - use Alpine Linux for APK packaging
+# Jobs run on runners tagged with the appropriate architecture
+# Uses runner tags (linux, amd64/arm64) to identify the target platform
+# These jobs override the global before_script (which uses apt-get) by setting before_script: []
+# Alpine build jobs - use Alpine Linux for APK packaging
+# Jobs run on runners tagged with the appropriate architecture
+# Uses runner tags (linux, amd64/arm64) to identify the target platform
+# These jobs override the global before_script (which uses apt-get) by setting before_script: []
+.build_alpine_template: &build_alpine
+  stage: build
+  image: alpine:edge
+  before_script: []
+  variables:
+    PKGVER: "1.44.0_alpha0"
+    SRCDEST: "/tmp/packages"
+    PKGDEST: "/tmp/packages"
+    PACKAGER: "Adam Honse <calcprogrammer1@gmail.com>"
+  script:
+    - apk add --no-cache abuild build-base fakeroot meson ninja cargo rust bash tar git
+    - apk add --no-cache feedbackd-dev glib-dev gnome-desktop-dev gtk+3.0-dev libbsd-dev wayland-dev wayland-protocols libxkbcommon-dev xvfb-run
+    - abuild-keygen -a -n
+    - cp ~/.config/abuild/*.pub /etc/apk/keys/
+    - tar --exclude=.git --exclude=alpine --exclude=_build --exclude=AppDir --exclude=vendor --exclude=target --exclude="*.deb" --exclude="*.apk" -czf "alpine/wheekboard-${PKGVER}.tar.gz" --transform "s|^\.|wheekboard-${PKGVER}|" .
+    - cd alpine
+    - abuild -F checksum
+    - REPODEST="$CI_PROJECT_DIR/packages" abuild -F -f
+    - find "$CI_PROJECT_DIR/packages" -name "*.apk" -exec cp -v {} "$CI_PROJECT_DIR/" \;
+  artifacts:
+    paths:
+      - '*.apk'
+    expire_in: 1 week
+  only:
+    refs:
+      - main
+      - tags
+
+build_alpine_amd64:
+  <<: *build_alpine
+  tags:
+    - linux
+    - amd64
+
+build_alpine_arm64:
+  <<: *build_alpine
+  tags:
+    - linux
+    - arm64
+
 pages:
   stage: deploy
   needs:
