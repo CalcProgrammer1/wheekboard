@@ -427,16 +427,18 @@ main (int argc, char **argv)
     // Set scale from command line if provided, to override GSettings.
     // The values are percentages of the screen height, clamped to [0, 100].
     if (scale_in_horizontal >= 0.0) {
-        if (scale_in_horizontal > 100.0)
+        if (scale_in_horizontal > 100.0) {
             scale_in_horizontal = 100.0;
+        }
         if (!g_settings_set_double (settings, "scale-in-horizontal-screen-orientation", scale_in_horizontal)) {
             g_warning ("Failed to set horizontal keyboard scale to %.2f%%", scale_in_horizontal);
             return 1;
         }
     }
     if (scale_in_vertical >= 0.0) {
-        if (scale_in_vertical > 100.0)
+        if (scale_in_vertical > 100.0) {
             scale_in_vertical = 100.0;
+        }
         if (!g_settings_set_double (settings, "scale-in-vertical-screen-orientation", scale_in_vertical)) {
             g_warning ("Failed to set vertical keyboard scale to %.2f%%", scale_in_vertical);
             return 1;
@@ -470,8 +472,9 @@ main (int argc, char **argv)
     }
 
     debug_flags = parse_debug_env ();
-    if (force_show)
+    if (force_show) {
         debug_flags |= SQUEEKBOARD_DEBUG_FLAG_FORCE_SHOW;
+    }
     if (debug_enabled) {
         debug_flags |= SQUEEKBOARD_DEBUG_FLAG_DEBUG;
         g_setenv ("SQUEEKBOARD_DEBUG", "1", TRUE);

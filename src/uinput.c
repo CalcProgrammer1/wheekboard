@@ -36,7 +36,9 @@ uinput_create_device(void) {
 
 void
 uinput_send_key(int fd, uint32_t code, uint32_t state) {
-    if (fd < 0) return;
+    if (fd < 0) {
+        return;
+    }
     struct input_event ev;
     memset(&ev, 0, sizeof(ev));
     ev.type = EV_KEY;

@@ -101,5 +101,5 @@ eek_input_method_commit(struct zwp_input_method_context_v1 *ctx, uint32_t serial
 /// Declared explicitly because _destroy is inline,
 /// making it unavailable in Rust
 void imservice_destroy_im(struct zwp_input_method_context_v1 *ctx) {
-    if (ctx) zwp_input_method_context_v1_destroy(ctx);
+    if (ctx) { zwp_input_method_context_v1_destroy(ctx); }
 }

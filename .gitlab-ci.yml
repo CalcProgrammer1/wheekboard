@@ -2,7 +2,7 @@ image: debian:trixie
 
 variables:
   DEBIAN_FRONTEND: noninteractive
-  APPIMAGE_OUTPUT_DIR: "${CI_PROJECT_DIR}/artifacts"
+  APPIMAGE_OUTPUT_DIR: ${CI_PROJECT_DIR}/artifacts
 
 default:
   # Protect CI infra from rogue jobs
@@ -47,6 +47,7 @@ build_meson:
     expire_in: 3h
   script:
     - apt-get -y build-dep .
+    - apt-get -y install libxml2-utils
     - meson . _build/ -Ddepdatadir=/usr/share -Dfind_orphans=true --werror
     - ninja -C _build install
   except:
@@ -159,7 +160,7 @@ build_appimage_amd64:
     - amd64
   image: debian:trixie
   variables:
-    APPVERSION: "1.44.0-alpha0"
+    APPVERSION: 1.44.0-alpha0
   script:
     - apt-get -y update
     - apt-get -y install wget build-essential
@@ -171,8 +172,8 @@ build_appimage_amd64:
     - ./build-appimage.sh --install-deps --debug
   artifacts:
     paths:
-      - "wheekboard-${APPVERSION}-x86_64.AppImage"
-      - "AppDir/"
+      - wheekboard-${APPVERSION}-x86_64.AppImage
+      - AppDir/
     expire_in: 1 week
   only:
     refs:
@@ -186,7 +187,7 @@ build_appimage_arm64:
     - arm64
   image: debian:trixie
   variables:
-    APPVERSION: "1.44.0-alpha0"
+    APPVERSION: 1.44.0-alpha0
   script:
     - apt-get -y update
     - apt-get -y install wget build-essential
@@ -198,8 +199,8 @@ build_appimage_arm64:
     - ./build-appimage.sh --install-deps --debug
   artifacts:
     paths:
-      - "wheekboard-${APPVERSION}-aarch64.AppImage"
-      - "AppDir/"
+      - wheekboard-${APPVERSION}-aarch64.AppImage
+      - AppDir/
     expire_in: 1 week
   only:
     refs:
@@ -218,13 +219,14 @@ build_rpm_x86_64:
   image: fedora:42
   before_script: []
   variables:
-    RPM_VERSION: "1.44.0"
+    RPM_VERSION: 1.44.0
   script:
     - dnf -y update
     - dnf -y install rpm-build rpmdevtools dnf5-plugins
     - dnf -y builddep rpm/wheekboard.spec
     - rpmdev-setuptree
-    - tar --exclude='.git' --exclude='rpmbuild' -czf ~/rpmbuild/SOURCES/wheekboard-${RPM_VERSION}.tar.gz --transform "s/^./wheekboard-${RPM_VERSION}/" .
+    - tar --exclude='.git' --exclude='rpmbuild' -czf ~/rpmbuild/SOURCES/wheekboard-${RPM_VERSION}.tar.gz
+      --transform "s/^./wheekboard-${RPM_VERSION}/" .
     - rpmbuild -bb rpm/wheekboard.spec
     - cp ~/rpmbuild/RPMS/x86_64/*.rpm .
   artifacts:
@@ -244,13 +246,14 @@ build_rpm_arm64:
   image: fedora:42
   before_script: []
   variables:
-    RPM_VERSION: "1.44.0"
+    RPM_VERSION: 1.44.0
   script:
     - dnf -y update
     - dnf -y install rpm-build rpmdevtools dnf5-plugins
     - dnf -y builddep rpm/wheekboard.spec
     - rpmdev-setuptree
-    - tar --exclude='.git' --exclude='rpmbuild' -czf ~/rpmbuild/SOURCES/wheekboard-${RPM_VERSION}.tar.gz --transform "s/^./wheekboard-${RPM_VERSION}/" .
+    - tar --exclude='.git' --exclude='rpmbuild' -czf ~/rpmbuild/SOURCES/wheekboard-${RPM_VERSION}.tar.gz
+      --transform "s/^./wheekboard-${RPM_VERSION}/" .
     - rpmbuild -bb rpm/wheekboard.spec
     - cp ~/rpmbuild/RPMS/aarch64/*.rpm .
   artifacts:
@@ -275,20 +278,25 @@ build_rpm_arm64:
   image: alpine:edge
   before_script: []
   variables:
-    PKGVER: "1.44.0_alpha0"
-    SRCDEST: "/tmp/packages"
-    PKGDEST: "/tmp/packages"
-    PACKAGER: "Adam Honse <calcprogrammer1@gmail.com>"
+    PKGVER: 1.44.0_alpha0
+    SRCDEST: /tmp/packages
+    PKGDEST: /tmp/packages
+    PACKAGER: Adam Honse <calcprogrammer1@gmail.com>
   script:
-    - apk add --no-cache abuild build-base fakeroot meson ninja cargo rust bash tar git
-    - apk add --no-cache feedbackd-dev glib-dev gnome-desktop-dev gtk+3.0-dev libbsd-dev wayland-dev wayland-protocols libxkbcommon-dev xvfb-run
+    - apk add --no-cache abuild build-base fakeroot meson ninja cargo rust bash tar
+      git
+    - apk add --no-cache feedbackd-dev glib-dev gnome-desktop-dev gtk+3.0-dev libbsd-dev
+      wayland-dev wayland-protocols libxkbcommon-dev xvfb-run
     - abuild-keygen -a -n
     - cp ~/.config/abuild/*.pub /etc/apk/keys/
-    - tar --exclude=.git --exclude=alpine --exclude=_build --exclude=AppDir --exclude=vendor --exclude=target --exclude="*.deb" --exclude="*.apk" -czf "alpine/wheekboard-${PKGVER}.tar.gz" --transform "s|^\.|wheekboard-${PKGVER}|" .
+    - tar --exclude=.git --exclude=alpine --exclude=_build --exclude=AppDir --exclude=vendor
+      --exclude=target --exclude="*.deb" --exclude="*.apk" -czf "alpine/wheekboard-${PKGVER}.tar.gz"
+      --transform "s|^\.|wheekboard-${PKGVER}|" .
     - cd alpine
     - abuild -F checksum
     - REPODEST="$CI_PROJECT_DIR/packages" abuild -F -f
-    - find "$CI_PROJECT_DIR/packages" -name "*.apk" -exec cp -v {} "$CI_PROJECT_DIR/" \;
+    - find "$CI_PROJECT_DIR/packages" -name "*.apk" -exec cp -v {} "$CI_PROJECT_DIR/"
+      \;
   artifacts:
     paths:
       - '*.apk'

@@ -2,6 +2,7 @@
 name = "rs"
 version = "0.1.0"
 edition = "2021"
+autobins = false
 
 [lib]
 name = "rs"
