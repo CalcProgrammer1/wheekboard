@@ -515,7 +515,8 @@ Outcome:
         let preferred_display = gsettings.string("preferred-display");
 
         if preferred_display.is_empty() {
-            return self.preferred_output;
+            // Validate that preferred_output actually exists
+            return self.preferred_output.filter(|&output| self.outputs.contains_key(&output));
         }
 
         for (output_id, output_state) in self.outputs.iter() {
@@ -531,7 +532,8 @@ Outcome:
             }
         }
 
-        self.preferred_output
+        // Return preferred_output only if it still exists
+        self.preferred_output.filter(|&output| self.outputs.contains_key(&output))
     }
 }
 
@@ -557,17 +559,15 @@ impl ActorState for Application {
                                 ArrangementKind::Base,
                             )),
                         None => {
-                            // Output not found (maybe removed), fall back
-                            (
-                                PixelSize{pixels: 0, factor: 1.0},
-                                ArrangementKind::Base,
-                            )
+                            // Output not found (maybe removed), go invisible instead of crashing
+                            return Outcome {
+                                panel: animation::Outcome::Hidden,
+                                im: self.im.clone(),
+                            };
                         }
                     };
                     let (layout_name, overlay) = self.get_layout_names();
         
-                    // TODO: Instead of setting size to 0 when the output is invalid,
-                    // simply go invisible.
                     let visible = animation::Outcome::Visible{
                         output,
                         height,
