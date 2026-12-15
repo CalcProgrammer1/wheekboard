@@ -32,8 +32,8 @@ Together with hint information, this gives a complete path to the layout like th
 Using custom layouts
 --------------------
 
-Custom layouts will be loaded from `~/.local/share/squeekboard/keyboards/`.
-In addition to loading customised layouts for languages (for example: from `~/.local/share/squeekboard/keyboards/de.yaml`, for a custom layout for the German language), Squeekboard will also load layouts for "A user-defined custom layout" from `custom.yaml`, which can be added as a keyboard-layout in the keyboard-settings of GNOME Settings.
+Custom layouts will be loaded from `~/.local/share/wheekboard/keyboards/`.
+In addition to loading customised layouts for languages (for example: from `~/.local/share/wheekboard/keyboards/de.yaml`, for a custom layout for the German language), Wheekboard will also load layouts for "A user-defined custom layout" from `custom.yaml`, which can be added as a keyboard-layout in the keyboard-settings of GNOME Settings.
 The included (and replaceable) layouts are in: `data/keyboards/`.
 
 Layout-size

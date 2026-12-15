@@ -58,7 +58,7 @@ $ cd _build
 $ ninja
 ```
 
-To run tests use `ninja test`. To install squeekboard run `ninja install`.
+To run tests use `ninja test`. To install wheekboard run `ninja install`.
 
 Running
 -------
@@ -81,7 +81,7 @@ Alternatively, force panel visibility manually with:
 $ busctl call --user sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true
 ```
 
-or by using the environment-variable `SQUEEKBOARD_DEBUG=force_show`.
+or by using the environment-variable `WHEEKBOARD_DEBUG=force_show`.
 
 Alternatively, pass `--force-show` (or `-f`) on the command line:
 

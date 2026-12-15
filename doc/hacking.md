@@ -1,26 +1,26 @@
 Hacking
 =======
 
-This document describes the standards for modifying and maintaining the *squeekboard* project.
+This document describes the standards for modifying and maintaining the *wheekboard* project.
 
 Principles
 ----------
 
 The project was built upon some guiding principles, which should be respected primarily by the maintainers, but also by contributors to avoid needlessly rejected changes.
 
-The overarching principle of *squeekboard* is to empower users.
+The overarching principle of *wheekboard* is to empower users.
 
 Software is primarily meant to solve problems of its users. Often in the quest to make software better, a hard distinction is made between the developer, who becomes the creator, and the user, who takes the role of the consumer, without direct influence on the software they use.
 This project aims to give users the power to make the software work for them by blurring the lines between users and developers.
 
-Notwithstanding its current state, *squeekboard* must be structured in a way that provides users a gradual way to gain more experience and power to adjust it. It must be easy, in order of importance:
+Notwithstanding its current state, *wheekboard* must be structured in a way that provides users a gradual way to gain more experience and power to adjust it. It must be easy, in order of importance:
 
 - to use the software,
 - to modify its resources,
 - to change its behavior,
 - to contribute upstream.
 
-To give an idea of what it means in practice, those are some examples of what has been important for *squeekboard* so far:
+To give an idea of what it means in practice, those are some examples of what has been important for *wheekboard* so far:
 
 - being quick and usable,
 - allowing local overrides of resources and config,
@@ -102,7 +102,7 @@ phys_height = 136
 Then (after Squeekboard has been built) use a command like the following, to start `phoc` together with Squeekboard:
 
 ```sh
-$ SQUEEKBOARD_DEBUG=force_show GTK_THEME=Adwaita:dark phoc --config 'path-to/phoc.ini' --exec '_build/src/squeekboard'
+$ WHEEKBOARD_DEBUG=force_show GTK_THEME=Adwaita:dark phoc --config 'path-to/phoc.ini' --exec '_build/src/wheekboard'
 ```
 You can move the window of Phoc, by pressing down the Super-key while clicking and dragging the window.
 It can also be set to be always on top, by pressing the Super-key, doing a right-click on the window, and then selecting the option for that.
@@ -148,10 +148,10 @@ $ busctl set-property --user sm.puri.SqueekDebug /sm/puri/SqueekDebug sm.puri.Sq
 ### Environment Variables
 
 Besides the environment variables supported by GTK and [GLib](https://docs.gtk.org/glib/running.html) applications
-squeekboard honors the `SQUEEKBOARD_DEBUG` environment variable which can
+wheekboard honors the `WHEEKBOARD_DEBUG` environment variable which can
 contain a comma separated list of:
 
-- `force-show` : Show squeekboard on startup independent of any gsettings or compositor requests
+- `force-show` : Show wheekboard on startup independent of any gsettings or compositor requests
 - `gtk-inspector`: Spawn [gtk-inspector](https://wiki.gnome.org/Projects/GTK/Inspector)
 
 

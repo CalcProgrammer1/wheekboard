@@ -125,8 +125,8 @@ mod c {
 
         // Check for debug mode via environment variable
         // This enables debug printing for settings changes, etc.
-        if std::env::var("SQUEEKBOARD_DEBUG").is_ok() {
-            eprintln!("[wheekboard] Debug mode enabled via SQUEEKBOARD_DEBUG env var");
+        if std::env::var("WHEEKBOARD_DEBUG").is_ok() {
+            eprintln!("[wheekboard] Debug mode enabled via WHEEKBOARD_DEBUG env var");
             let _ = state_manager.send(state::Event::Debug(debug::Event::Enable));
         }
 
@@ -154,7 +154,7 @@ mod c {
         let wayland_raw = &mut *wayland as *mut _;
         unsafe { init_wayland(wayland_raw); }
 
-        let backend_arg = std::env::var("SQUEEKBOARD_BACKEND").ok();
+        let backend_arg = std::env::var("WHEEKBOARD_BACKEND").ok();
 
         let backend: Box<dyn InputBackend> = match backend_arg.as_deref() {
             Some("uinput") => {

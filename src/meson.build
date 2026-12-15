@@ -32,7 +32,7 @@ sources = [
 generated_sources = declare_dependency(
   sources: [
     dbus_src,
-    squeekboard_resources,
+    wheekboard_resources,
     wl_proto_sources,
   ],
 )
@@ -97,7 +97,7 @@ test(
     depends: [build_rstests],
 )
 
-libsqueekboard = static_library('libsqueekboard',
+libwheekboard = static_library('libwheekboard',
   sources,
   link_with: [rslibs],
   include_directories: [include_directories('..'), include_directories('../eek')],
@@ -111,7 +111,7 @@ libsqueekboard = static_library('libsqueekboard',
 
 wheekboard = executable('wheekboard',
   'server-main.c',
-  link_with: libsqueekboard,
+  link_with: libwheekboard,
   include_directories: [include_directories('..'), include_directories('../eek')],
   dependencies: deps,
   install: true,

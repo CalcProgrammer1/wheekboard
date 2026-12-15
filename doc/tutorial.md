@@ -34,7 +34,7 @@ There is also associated files for that layout in landscape, terminal, number, e
 
 ### Testing the layout
 
-Copy your yaml file to `~/.local/share/squeekboard/keyboards/` for testing purposes. From there it should get picked up by squeekboard automatically.
+Copy your yaml file to `~/.local/share/wheekboard/keyboards/` for testing purposes. From there it should get picked up by wheekboard automatically.
 The yaml file will overwrite the default settings for that layout. If you want to go back to default, simply remove the file.
 
 You can also use the `test_layout` tool from the -devel package to check it for errors:

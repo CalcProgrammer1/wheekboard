@@ -14,7 +14,7 @@ Copyright: 2019 Bart Ribbers <bribbers@disroot.org>
 License: GPL-3+
 
 Files: data/style.css
-       data/squeekboard.gresources.xml
+       data/wheekboard.gresources.xml
        data/meson.build
        src/meson.build
        src/imservice.c

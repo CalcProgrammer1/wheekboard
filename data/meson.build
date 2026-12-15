@@ -26,11 +26,11 @@ if compile_schemas_prog.found()
        args: ['--strict', '--dry-run', meson.current_source_dir()])
 endif
 
-squeekboard_resources = gnome.compile_resources(
-   'squeekboard-resources',
-   'squeekboard.gresources.xml',
+wheekboard_resources = gnome.compile_resources(
+   'wheekboard-resources',
+   'wheekboard.gresources.xml',
 
-   c_name: 'squeekboard',
+   c_name: 'wheekboard',
 )
 
 desktopconf = configuration_data()

@@ -105,4 +105,4 @@ sq_button.locked {
     color: mix(@theme_selected_fg_color, black, 0.2);
 }
 
-@import url("resource:///sm/puri/squeekboard/common.css");
+@import url("resource:///com/gitlab/CalcProgrammer1/wheekboard/common.css");

@@ -18,7 +18,7 @@ uinput_create_device(void) {
     }
     struct uinput_user_dev udev;
     memset(&udev, 0, sizeof(udev));
-    strcpy(udev.name, "squeekboard-uinput");
+    strcpy(udev.name, "wheekboard-uinput");
     udev.id.bustype = BUS_USB;
     udev.id.vendor = 0x1234;
     udev.id.product = 0x5678;

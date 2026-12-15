@@ -43,7 +43,7 @@
 #include <libfeedback.h>
 #endif
 
-#define SQUEEKBOARD_APP_ID "sm.puri.squeekboard"
+#define WHEEKBOARD_APP_ID "com.gitlab.CalcProgrammer1.wheekboard"
 
 typedef struct _EekGtkKeyboardPrivate
 {
@@ -406,7 +406,7 @@ eek_gtk_keyboard_init (EekGtkKeyboard *self)
 #endif
 
 #ifdef HAVE_LIBFEEDBACK
-    if (lfb_init(SQUEEKBOARD_APP_ID, &err)) {
+    if (lfb_init(WHEEKBOARD_APP_ID, &err)) {
         priv->event = lfb_event_new ("button-pressed");
     } else {
         g_warning ("Failed to init libfeedback: %s", err->message);
@@ -415,7 +415,7 @@ eek_gtk_keyboard_init (EekGtkKeyboard *self)
 
     GtkIconTheme *theme = gtk_icon_theme_get_default ();
 
-    gtk_icon_theme_add_resource_path (theme, "/sm/puri/squeekboard/icons");
+    gtk_icon_theme_add_resource_path (theme, "/com/gitlab/CalcProgrammer1/wheekboard/icons");
 }
 
 static void

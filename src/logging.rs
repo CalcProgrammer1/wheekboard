@@ -1,6 +1,6 @@
 /*! Logging library.
  * 
- * This is probably the only part of squeekboard
+ * This is probably the only part of wheekboard
  * that should be doing any direct printing.
  * 
  * There are several approaches to logging,

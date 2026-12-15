@@ -1,7 +1,7 @@
 /* Steam-style keyboard theme - Steam Deck/SteamOS aesthetic */
 
 /* Import common.css first so our styles can override */
-@import url("resource:///sm/puri/squeekboard/common.css");
+@import url("resource:///com/gitlab/CalcProgrammer1/wheekboard/common.css");
 
 /* Steam OSK background - dark gray */
 sq_view {

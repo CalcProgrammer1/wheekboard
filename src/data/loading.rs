@@ -221,9 +221,9 @@ fn load_layout_data_with_fallback(
 ) -> (ArrangementKind, layout::LayoutParseData) {
 
     // Build the path to the right keyboard layout subdirectory
-    let path = env::var_os("SQUEEKBOARD_KEYBOARDSDIR")
+    let path = env::var_os("WHEEKBOARD_KEYBOARDSDIR")
         .map(PathBuf::from)
-        .or_else(|| xdg::data_path("squeekboard/keyboards"));
+        .or_else(|| xdg::data_path("wheekboard/keyboards"));
 
     for (kind, source) in iter_layout_sources(&name, kind, purpose, overlay, path) {
         let layout = load_layout_data(source.clone());
@@ -254,12 +254,12 @@ fn load_layout_data_with_fallback(
 }
 
 /// Returns the names of custom layout files found in the layout storage
-/// directory (e.g. `~/.local/share/squeekboard/keyboards`).
+/// directory (e.g. `~/.local/share/wheekboard/keyboards`).
 /// Names are relative paths without the `.yaml` extension.
 pub fn get_custom_layouts() -> Vec<String> {
-    let base = env::var_os("SQUEEKBOARD_KEYBOARDSDIR")
+    let base = env::var_os("WHEEKBOARD_KEYBOARDSDIR")
         .map(PathBuf::from)
-        .or_else(|| xdg::data_path("squeekboard/keyboards"));
+        .or_else(|| xdg::data_path("wheekboard/keyboards"));
 
     let mut result = Vec::new();
     if let Some(base) = base {

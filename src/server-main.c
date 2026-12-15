@@ -39,18 +39,18 @@
 #include <gdk/gdkwayland.h>
 
 
-typedef enum _SqueekboardDebugFlags {
-    SQUEEKBOARD_DEBUG_FLAG_NONE = 0,
-    SQUEEKBOARD_DEBUG_FLAG_FORCE_SHOW    = 1 << 0,
-    SQUEEKBOARD_DEBUG_FLAG_GTK_INSPECTOR = 1 << 1,
-    SQUEEKBOARD_DEBUG_FLAG_DEBUG         = 1 << 2,
-} SqueekboardDebugFlags;
+typedef enum _WheekboardDebugFlags {
+    WHEEKBOARD_DEBUG_FLAG_NONE = 0,
+    WHEEKBOARD_DEBUG_FLAG_FORCE_SHOW    = 1 << 0,
+    WHEEKBOARD_DEBUG_FLAG_GTK_INSPECTOR = 1 << 1,
+    WHEEKBOARD_DEBUG_FLAG_DEBUG         = 1 << 2,
+} WheekboardDebugFlags;
 
 
 /// Some state, some IO components, all mixed together.
 /// Better move what's possible to state::Application,
 /// or secondary data structures of the same general shape.
-struct squeekboard {
+struct wheekboard {
     struct squeek_wayland wayland; // Just hooks.
     DBusHandler *dbus_handler; // Controls visibility of the OSK.
     EekboardContextService *settings_context; // Gsettings hooks for layouts.
@@ -87,14 +87,14 @@ on_name_lost (GDBusConnection *connection,
               const gchar     *name,
               gpointer         user_data)
 {
-    SqueekboardDebugFlags *flags = user_data;
+    WheekboardDebugFlags *flags = user_data;
     // TODO: could conceivable continue working
     // if intrnal changes stop sending dbus changes
     (void)connection;
     (void)name;
     (void)user_data;
-    g_warning("DBus unavailable, unclear how to continue. Is Squeekboard already running?");
-    if ((*flags & SQUEEKBOARD_DEBUG_FLAG_FORCE_SHOW) == 0) {
+    g_warning("DBus unavailable, unclear how to continue. Is Wheekboard already running?");
+    if ((*flags & WHEEKBOARD_DEBUG_FLAG_FORCE_SHOW) == 0) {
         exit (1);
     }
 }
@@ -353,24 +353,24 @@ phosh_theme_init (void)
 static GDebugKey debug_keys[] =
 {
         { .key = "force-show",
-          .value = SQUEEKBOARD_DEBUG_FLAG_FORCE_SHOW,
+          .value = WHEEKBOARD_DEBUG_FLAG_FORCE_SHOW,
         },
         { .key = "gtk-inspector",
-          .value = SQUEEKBOARD_DEBUG_FLAG_GTK_INSPECTOR,
+          .value = WHEEKBOARD_DEBUG_FLAG_GTK_INSPECTOR,
         },
         { .key = "debug",
-          .value = SQUEEKBOARD_DEBUG_FLAG_DEBUG,
+          .value = WHEEKBOARD_DEBUG_FLAG_DEBUG,
         },
 };
 
 
-static SqueekboardDebugFlags
+static WheekboardDebugFlags
 parse_debug_env (void)
 {
     const char *debugenv;
-    SqueekboardDebugFlags flags = SQUEEKBOARD_DEBUG_FLAG_NONE;
+    WheekboardDebugFlags flags = WHEEKBOARD_DEBUG_FLAG_NONE;
 
-    debugenv = g_getenv("SQUEEKBOARD_DEBUG");
+    debugenv = g_getenv("WHEEKBOARD_DEBUG");
     if (!debugenv) {
         return flags;
     }
@@ -382,7 +382,7 @@ parse_debug_env (void)
 int
 main (int argc, char **argv)
 {
-    SqueekboardDebugFlags debug_flags = SQUEEKBOARD_DEBUG_FLAG_NONE;
+    WheekboardDebugFlags debug_flags = WHEEKBOARD_DEBUG_FLAG_NONE;
     g_autoptr (GError) err = NULL;
     g_autoptr(GOptionContext) opt_context = NULL;
     g_autoptr(GSettings) settings = NULL;
@@ -416,7 +416,7 @@ main (int argc, char **argv)
     }
 
     if (backend) {
-        setenv ("SQUEEKBOARD_BACKEND", backend, 1);
+        setenv ("WHEEKBOARD_BACKEND", backend, 1);
     }
 
     if (scale_in_horizontal >= 0.0 || scale_in_vertical >= 0.0 ||
@@ -473,17 +473,17 @@ main (int argc, char **argv)
 
     debug_flags = parse_debug_env ();
     if (force_show) {
-        debug_flags |= SQUEEKBOARD_DEBUG_FLAG_FORCE_SHOW;
+        debug_flags |= WHEEKBOARD_DEBUG_FLAG_FORCE_SHOW;
     }
     if (debug_enabled) {
-        debug_flags |= SQUEEKBOARD_DEBUG_FLAG_DEBUG;
-        g_setenv ("SQUEEKBOARD_DEBUG", "1", TRUE);
+        debug_flags |= WHEEKBOARD_DEBUG_FLAG_DEBUG;
+        g_setenv ("WHEEKBOARD_DEBUG", "1", TRUE);
     }
     eek_init ();
 
     phosh_theme_init ();
 
-    struct squeekboard instance = {0};
+    struct wheekboard instance = {0};
 
     // Also initializes wayland
     struct rsobjects rsobjects = squeek_init();
@@ -545,10 +545,10 @@ main (int argc, char **argv)
 
     session_register();
 
-    if (debug_flags & SQUEEKBOARD_DEBUG_FLAG_GTK_INSPECTOR) {
+    if (debug_flags & WHEEKBOARD_DEBUG_FLAG_GTK_INSPECTOR) {
         gtk_window_set_interactive_debugging (TRUE);
     }
-    if (debug_flags & SQUEEKBOARD_DEBUG_FLAG_FORCE_SHOW) {
+    if (debug_flags & WHEEKBOARD_DEBUG_FLAG_FORCE_SHOW) {
         squeek_state_send_force_visible (rsobjects.state_manager);
     }
 

@@ -74,9 +74,9 @@ struct GtkTheme {
 /// Gets theme as determined by the toolkit
 /// Ported from GTK's gtksettings.c
 fn get_theme_name(settings: &gtk::Settings) -> GtkTheme {
-    // First check the squeekboard theme setting
+    // First check the wheekboard theme setting
     let mut error_handler = logging::Print{};
-    let squeekboard_settings = gio::SettingsSchemaSource::default()
+    let wheekboard_settings = gio::SettingsSchemaSource::default()
         .or_warn(
             &mut error_handler,
             logging::Problem::Surprise,
@@ -92,7 +92,7 @@ fn get_theme_name(settings: &gtk::Settings) -> GtkTheme {
         )
         .map(|_sschema| gio::Settings::new("com.gitlab.CalcProgrammer1.Wheekboard"));
 
-    if let Some(settings_obj) = squeekboard_settings {
+    if let Some(settings_obj) = wheekboard_settings {
         let theme_setting = settings_obj.string("theme");
         match theme_setting.as_str() {
             "Steam" => return GtkTheme { name: "Steam".into(), variant: None },
@@ -160,7 +160,7 @@ fn get_theme_name(settings: &gtk::Settings) -> GtkTheme {
 
 fn path_from_theme(theme: Option<GtkTheme>) -> String {
     format!(
-        "/sm/puri/squeekboard/style{}.css",
+        "/com/gitlab/CalcProgrammer1/wheekboard/style{}.css",
         match theme {
             Some(GtkTheme { name, variant: Some(variant) }) => {
                 format!("-{}:{}", name, variant)

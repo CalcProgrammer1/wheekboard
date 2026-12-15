@@ -472,7 +472,7 @@ pub fn show(
 
     let model: gio::Menu = {
         {
-            let builder = gtk::Builder::from_resource("/sm/puri/squeekboard/popover.ui");
+            let builder = gtk::Builder::from_resource("/com/gitlab/CalcProgrammer1/wheekboard/popover.ui");
             builder.object("app-menu").unwrap()
         }
     };

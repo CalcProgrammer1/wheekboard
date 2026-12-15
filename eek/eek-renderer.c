@@ -18,7 +18,7 @@
  * 02110-1301 USA
  */
 
-#define G_LOG_DOMAIN "squeekboard-eek-renderer"
+#define G_LOG_DOMAIN "wheekboard-eek-renderer"
 
 #include <math.h>
 #include <string.h>

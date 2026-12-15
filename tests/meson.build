@@ -29,8 +29,8 @@ foreach name : c_tests
     t = executable(
         name,
         test_sources,
-        squeekboard_resources,
-        link_with: libsqueekboard,
+        wheekboard_resources,
+        link_with: libwheekboard,
         c_args : test_cflags,
         link_args: test_link_args,
         dependencies: deps,       # from src/meson.build
