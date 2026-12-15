@@ -394,6 +394,7 @@ main (int argc, char **argv)
     static gboolean fit_panel = FALSE;
     static char *preferred_display = NULL;
     static char *theme = NULL;
+    static char *preferred_overlay = NULL;
     static gboolean debug_enabled = FALSE;
     const GOptionEntry options [] = {
         { "backend", 'b', 0, G_OPTION_ARG_STRING, &backend, "input backend (wayland_v1, wayland_v2, uinput)", "BACKEND" },
@@ -404,6 +405,7 @@ main (int argc, char **argv)
         { "fit-panel", 'p', 0, G_OPTION_ARG_NONE, &fit_panel, "Set layout-shape-changes-to-fit-panel to true", NULL },
         { "preferred-display", 0, 0, G_OPTION_ARG_STRING, &preferred_display, "Preferred display for the keyboard (name or index)", "DISPLAY" },
         { "theme", 't', 0, G_OPTION_ARG_STRING, &theme, "Keyboard theme (name)", "THEME" },
+        { "overlay", 'o', 0, G_OPTION_ARG_STRING, &preferred_overlay, "Preferred overlay to display (emoji, terminal, full, full_compact)", "OVERLAY" },
         { NULL, 0, 0, G_OPTION_ARG_NONE, NULL, NULL, NULL }
     };
     opt_context = g_option_context_new ("- A on screen keyboard");
@@ -420,7 +422,7 @@ main (int argc, char **argv)
     }
 
     if (scale_in_horizontal >= 0.0 || scale_in_vertical >= 0.0 ||
-        fit_panel || preferred_display || theme) {
+        fit_panel || preferred_display || theme || preferred_overlay) {
         settings = g_settings_new ("com.gitlab.CalcProgrammer1.Wheekboard");
     }
 
@@ -457,6 +459,11 @@ main (int argc, char **argv)
     if (theme) {
         g_settings_set_string (settings, "theme", theme);
         g_free (theme);
+    }
+    // Set preferred overlay from command line if provided
+    if (preferred_overlay) {
+        g_settings_set_string (settings, "preferred-overlay", preferred_overlay);
+        g_free (preferred_overlay);
     }
     if (settings) {
         g_settings_sync ();

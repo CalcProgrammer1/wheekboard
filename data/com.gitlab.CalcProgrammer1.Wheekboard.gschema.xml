@@ -88,6 +88,15 @@
         but does not activate the new key.
       </description>
     </key>
+    <key name='preferred-overlay' type='s'>
+      <default>''</default>
+      <summary>The preferred overlay to display</summary>
+      <description>
+        The name of the preferred overlay to display when the keyboard opens.
+        Valid values are: 'emoji', 'terminal', 'full', 'full_compact'.
+        An empty string means no preferred overlay.
+      </description>
+    </key>
   </schema>
 </schemalist>
 

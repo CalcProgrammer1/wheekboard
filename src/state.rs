@@ -19,7 +19,7 @@ use crate::panel;
 use crate::panel::PixelSize;
 use crate::popover;
 use gio::Settings;
-use gdk::prelude::SettingsExt;
+use gio::prelude::SettingsExt;
 use std::cmp;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -234,6 +234,16 @@ impl Application {
     // The downside is that adding actual state should not cause transitions.
     // Another acceptable alternative is to allow explicitly uninitialized parts.
     pub fn new(now: Instant) -> Self {
+        // Read the preferred overlay from gsettings
+        let preferred_overlay = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard")
+            .string("preferred-overlay");
+
+        let overlay_layout = if preferred_overlay.is_empty() {
+            None
+        } else {
+            Some(popover::LayoutId::Local(preferred_overlay.to_string()))
+        };
+
         Self {
             im: InputMethod::InactiveSince(now),
             visibility_override: visibility::State::NotForced,
@@ -245,7 +255,7 @@ impl Application {
                 name: String::from("us"),
                 source: LayoutSource::Xkb,
             },
-            overlay_layout: None,
+            overlay_layout,
         }
     }
 
@@ -342,15 +352,58 @@ impl Application {
                 },
             },
             
-            Event::LayoutChoice(layout_choice) => Self {
-                layout_choice,
-                overlay_layout: None,
-                ..self
+            Event::LayoutChoice(layout_choice) => {
+                // When the system keyboard layout changes (from gsettings),
+                // preserve the user's overlay preference. The overlay is stored
+                // separately via OverlayChanged event.
+                // Only clear the overlay when the user explicitly selects a custom
+                // layout from a file (which uses "file" as the source).
+                match &layout_choice.source {
+                    LayoutSource::Xkb => {
+                        // System/XKB layout change - preserve overlay
+                        Self {
+                            layout_choice,
+                            ..self
+                        }
+                    },
+                    LayoutSource::Other(v) if v == "file" => {
+                        // User selected custom layout - clear overlay
+                        let settings = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
+                        let _ = settings.set_string("preferred-overlay", "");
+                        settings.apply();
+                        Self {
+                            layout_choice,
+                            overlay_layout: None,
+                            ..self
+                        }
+                    },
+                    LayoutSource::Other(_) => {
+                        // Other system layout (e.g., from IBus, compose, etc.) - preserve overlay
+                        Self {
+                            layout_choice,
+                            ..self
+                        }
+                    }
+                }
             },
             
-            Event::OverlayChanged(overlay_layout) => Self {
-                overlay_layout: Some(overlay_layout),
-                ..self
+            Event::OverlayChanged(overlay_layout) => {
+                // Save the overlay to gsettings
+                let settings = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
+                match &overlay_layout {
+                    popover::LayoutId::Local(name) => {
+                        let _ = settings.set_string("preferred-overlay", name);
+                    },
+                    _ => {
+                        // For non-local overlays (System, Custom), clear the preference
+                        let _ = settings.set_string("preferred-overlay", "");
+                    }
+                }
+                settings.apply();
+                Self {
+                    overlay_layout: Some(overlay_layout),
+                    ..self
+                }
             },
 
             // Settings changed - this doesn't modify internal state directly,

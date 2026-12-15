@@ -198,6 +198,12 @@ mod c {
         let submission = Submission::new(backend);
         
         let popover = ArcWrapped::new(actors::popover::State::new(true));
+        // Initialize popover's overlay from gsettings if a preferred overlay is saved
+        let gsettings = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
+        let preferred_overlay = gsettings.string("preferred-overlay");
+        if !preferred_overlay.is_empty() {
+            popover.clone_ref().send(actors::popover::Event::Overlay(Some(preferred_overlay.to_string())));
+        }
         popover.clone_ref().send(actors::popover::Event::BackendName(backend_name));
 
         // Initialize the system tray / status icon
