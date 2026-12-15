@@ -275,7 +275,7 @@ build_rpm_arm64:
 # These jobs override the global before_script (which uses apt-get) by setting before_script: []
 .build_alpine_template: &build_alpine
   stage: build
-  image: alpine:edge
+  image: alpine:latest
   before_script: []
   variables:
     PKGVER: 1.44.0_alpha0
