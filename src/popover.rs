@@ -3,6 +3,8 @@
 use gio;
 use gtk;
 use std::cmp::Ordering;
+use std::fs;
+use std::process::Command;
 use crate::actors;
 use crate::data::loading;
 use crate::layout::c::{ Bounds, EekGtkKeyboard };
@@ -128,6 +130,248 @@ pub fn get_settings(schema_name: &str) -> Option<gio::Settings> {
         .map(|_sschema| gio::Settings::new(schema_name))
 }
 
+/// Returns the system-configured input sources as `(kind, name)` pairs.
+///
+/// Prefers GNOME's `org.gnome.desktop.input-sources` gsettings, falling back
+/// to KDE Plasma's `kxkbrc` configuration when GNOME is not available, and
+/// finally to the current XKB layout from `setxkbmap -query` when neither
+/// source has any sources configured.
+fn get_input_sources() -> Vec<(String, String)> {
+    if let Some(inputs) = get_gnome_input_sources() {
+        return inputs;
+    }
+    let inputs = get_kde_input_sources();
+    if !inputs.is_empty() {
+        return inputs;
+    }
+    let inputs = get_system_fallback_layouts();
+    inputs
+}
+
+/// Reads input sources from GNOME's `org.gnome.desktop.input-sources` gsettings.
+/// Returns `None` when the schema is not installed, or when it has no sources
+/// configured (e.g. on a KDE Plasma session where gsettings is empty), so the
+/// caller can fall back to KDE's `kxkbrc`.
+fn get_gnome_input_sources() -> Option<Vec<(String, String)>> {
+    let settings = get_settings("org.gnome.desktop.input-sources")?;
+    let inputs = settings.value("sources");
+    let inputs = variants::get_tuples(inputs);
+    if inputs.is_empty() {
+        return None;
+    }
+    Some(inputs)
+}
+
+/// Parses KDE's kxkbrc file contents, returning the configured input sources.
+///
+/// KDE Plasma stores the configured keyboard layouts under the `[Layout]` group
+/// as a comma-separated `LayoutList` such as `LayoutList=us,de,ru`.
+fn parse_kde_input_sources(contents: &str) -> Vec<(String, String)> {
+    let mut in_layout = false;
+    let mut layout_list = None;
+    for line in contents.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
+            continue;
+        }
+        if line.starts_with('[') && line.ends_with(']') {
+            in_layout = line == "[Layout]";
+            continue;
+        }
+        if in_layout {
+            let mut parts = line.splitn(2, '=');
+            let key = parts.next().unwrap_or("").trim();
+            let value = parts.next().unwrap_or("").trim();
+            if key == "LayoutList" {
+                layout_list = Some(value.to_string());
+            }
+        }
+    }
+    let layout_list = match layout_list {
+        Some(list) => list,
+        None => return Vec::new(),
+    };
+    layout_list
+        .split(',')
+        .map(|name| name.trim())
+        .filter(|name| !name.is_empty())
+        .map(|name| ("xkb".to_string(), name.to_string()))
+        .collect()
+}
+
+/// KDE Plasma stores the configured keyboard layouts in
+/// `$XDG_CONFIG_HOME/kxkbrc` (or `~/.config/kxkbrc`) under the `[Layout]` group,
+/// as a comma-separated `LayoutList` such as `LayoutList=us,de,ru`.
+fn get_kde_input_sources() -> Vec<(String, String)> {
+    let path = match crate::xdg::config_path("kxkbrc") {
+        Some(path) => path,
+        None => return Vec::new(),
+    };
+    let contents = match fs::read_to_string(&path) {
+        Ok(contents) => contents,
+        Err(error) => {
+            return Vec::new();
+        }
+    };
+    parse_kde_input_sources(&contents)
+}
+
+/// Last-resort fallback: reads the currently active XKB layout(s) from
+/// `setxkbmap -query`. This ensures at least one layout is offered when
+/// neither GNOME gsettings nor KDE kxkbrc have any sources configured.
+fn get_system_fallback_layouts() -> Vec<(String, String)> {
+    let output = match Command::new("setxkbmap").arg("-query").output() {
+        Ok(output) => output,
+        Err(error) => {
+            return Vec::new();
+        }
+    };
+    if !output.status.success() {
+        return Vec::new();
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let layout_line = stdout.lines().find(|line| {
+        line.trim_start().starts_with("layout:")
+    });
+    let layout_line = match layout_line {
+        Some(line) => line,
+        None => return Vec::new(),
+    };
+    let value = layout_line.splitn(2, ':').nth(1).unwrap_or("").trim();
+    value
+        .split(',')
+        .map(|name| name.trim())
+        .filter(|name| !name.is_empty())
+        .map(|name| ("xkb".to_string(), name.to_string()))
+        .collect()
+}
+
+/// Finds the `[Layout]` section in an ini-style file, returning the range of
+/// line indices `[start, end)` covering the header through the last line before
+/// the next section header (or end of file).
+fn find_layout_section(lines: &[String]) -> Option<(usize, usize)> {
+    let mut header: Option<usize> = None;
+    for (i, line) in lines.iter().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+            if let Some(start) = header {
+                return Some((start, i));
+            }
+            if trimmed == "[Layout]" {
+                header = Some(i);
+            }
+        }
+    }
+    header.map(|start| (start, lines.len()))
+}
+
+/// Returns the new kxkbrc file contents with `name` selected as the active
+/// layout.
+///
+/// KDE keeps an ordered `LayoutList` and the active layout's index in `Use`.
+/// This mirrors the GNOME behaviour by moving the selected layout to the front
+/// of the list and marking it active. All layouts are stored as xkb layouts.
+/// Any other keys in the `[Layout]` section are preserved.
+fn kde_layout_contents(contents: &str, name: &str) -> String {
+    let lines: Vec<String> = contents.lines().map(String::from).collect();
+
+    // Existing layout names in order, if a [Layout] section is present.
+    let mut names: Vec<String> = Vec::new();
+    let section = find_layout_section(&lines);
+    if let Some((start, end)) = section {
+        for line in &lines[start..end] {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
+                continue;
+            }
+            let mut parts = line.splitn(2, '=');
+            let key = parts.next().unwrap_or("").trim();
+            if key != "LayoutList" {
+                continue;
+            }
+            let value = parts.next().unwrap_or("").trim();
+            names = value
+                .split(',')
+                .map(|n| n.trim().to_string())
+                .filter(|n| !n.is_empty())
+                .collect();
+            break;
+        }
+    }
+    names.retain(|n| n != name);
+    names.insert(0, name.to_string());
+
+    let layout_list_line = format!("LayoutList={}", names.join(","));
+
+    // Preserve any other keys in the [Layout] section, dropping LayoutList/Use.
+    let mut other_keys: Vec<String> = Vec::new();
+    if let Some((start, end)) = section {
+        for line in &lines[start + 1..end] {
+            let trimmed = line.trim();
+            if trimmed.is_empty()
+                || trimmed.starts_with('#')
+                || trimmed.starts_with(';')
+                || trimmed.starts_with("LayoutList=")
+                || trimmed.starts_with("Use=")
+            {
+                continue;
+            }
+            other_keys.push(line.clone());
+        }
+    }
+
+    let mut new_section: Vec<String> = Vec::new();
+    new_section.push("[Layout]".to_string());
+    new_section.push(layout_list_line);
+    new_section.push("Use=0".to_string());
+    new_section.extend(other_keys);
+
+    let mut new_lines: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        if let Some((start, end)) = section {
+            if i == start {
+                new_lines.extend(new_section.iter().cloned());
+                i = end;
+                continue;
+            }
+        }
+        new_lines.push(lines[i].clone());
+        i += 1;
+    }
+    if section.is_none() {
+        if !new_lines.is_empty() {
+            new_lines.push(String::new());
+        }
+        new_lines.extend(new_section);
+    }
+
+    new_lines.join("\n") + "\n"
+}
+
+/// Writes the selected layout to KDE Plasma's `kxkbrc`.
+fn set_kde_layout(kind: &str, name: &str) {
+    let _ = kind; // KDE stores only xkb layout names; the kind is implicit.
+    let path = match crate::xdg::config_path("kxkbrc") {
+        Some(path) => path,
+        None => return,
+    };
+    let contents = fs::read_to_string(&path).unwrap_or_default();
+    let new_contents = kde_layout_contents(&contents, name);
+
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if let Err(error) = fs::write(&path, &new_contents) {
+        log_print!(
+            logging::Level::Warning,
+            "Can't write KDE kxkbrc {:?}: {}",
+            path,
+            error,
+        );
+    }
+}
+
 fn set_layout(kind: &str, name: &str) {
     let settings = get_settings("org.gnome.desktop.input-sources");
     if let Some(settings) = settings {
@@ -145,6 +389,8 @@ fn set_layout(kind: &str, name: &str) {
             &variants::ArrayPairString(inputs).to_variant(),
         );
         settings.apply();
+    } else {
+        set_kde_layout(kind, name);
     }
 }
 
@@ -184,13 +430,7 @@ pub fn set_visible_layout(layout_id: &LayoutId) {
 /// Returns the available layouts as `(display label, LayoutId)` pairs, sorted for
 /// display. Mirrors the enumeration used by the layout popover.
 pub fn list_layouts() -> Vec<(String, LayoutId)> {
-    let settings = get_settings("org.gnome.desktop.input-sources");
-    let inputs = settings
-        .map(|settings| {
-            let inputs = settings.value("sources");
-            variants::get_tuples(inputs)
-        })
-        .unwrap_or_else(|| Vec::new());
+    let inputs = get_input_sources();
     let system_layouts: Vec<LayoutId> = inputs.into_iter()
         .map(|(kind, name)| LayoutId::System { kind, name })
         .collect();
@@ -426,14 +666,7 @@ pub fn show(
         .map(LayoutId::Custom)
         .collect();
 
-    let settings = get_settings("org.gnome.desktop.input-sources");
-    let inputs = settings
-        .map(|settings| {
-            let inputs = settings.value("sources");
-
-            variants::get_tuples(inputs)
-        })
-        .unwrap_or_else(|| Vec::new());
+    let inputs = get_input_sources();
     
     let system_layouts: Vec<LayoutId> = inputs.into_iter()
         .map(|(kind, name)| LayoutId::System { kind, name })
@@ -582,4 +815,102 @@ pub fn show(
         menu.popup();
         glib::ControlFlow::Break
     });
+}
+
+#[cfg(test)]
+mod test {
+    use super::{find_layout_section, kde_layout_contents, parse_kde_input_sources};
+
+    #[test]
+    fn test_parse_kde_input_sources_basic() {
+        let contents = "[Layout]\nLayoutList=us,de,ru\nUse=1\n";
+        let sources = parse_kde_input_sources(contents);
+        assert_eq!(
+            sources,
+            vec![
+                ("xkb".to_string(), "us".to_string()),
+                ("xkb".to_string(), "de".to_string()),
+                ("xkb".to_string(), "ru".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn test_parse_kde_input_sources_ignores_other_sections_and_comments() {
+        let contents = "# comment\n[Other]\nLayoutList=ignore,this\n\n[Layout]\n; another comment\nLayoutList=us,de\nUse=0\n[SomethingElse]\nfoo=bar\n";
+        let sources = parse_kde_input_sources(contents);
+        assert_eq!(
+            sources,
+            vec![
+                ("xkb".to_string(), "us".to_string()),
+                ("xkb".to_string(), "de".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn test_parse_kde_input_sources_empty() {
+        assert_eq!(parse_kde_input_sources(""), Vec::new());
+        assert_eq!(parse_kde_input_sources("[Other]\nfoo=bar\n"), Vec::new());
+        assert_eq!(
+            parse_kde_input_sources("[Layout]\nUse=0\n"),
+            Vec::<(String, String)>::new()
+        );
+    }
+
+    #[test]
+    fn test_find_layout_section() {
+        let lines: Vec<String> = vec![
+            "[Other]".to_string(),
+            "foo=bar".to_string(),
+            "[Layout]".to_string(),
+            "LayoutList=us,de".to_string(),
+            "Use=0".to_string(),
+            "[Last]".to_string(),
+        ];
+        assert_eq!(find_layout_section(&lines), Some((2, 5)));
+
+        let lines: Vec<String> = vec!["[Layout]".to_string(), "LayoutList=us".to_string()];
+        assert_eq!(find_layout_section(&lines), Some((0, 2)));
+
+        let lines: Vec<String> = vec!["[Other]".to_string(), "foo=bar".to_string()];
+        assert_eq!(find_layout_section(&lines), None);
+    }
+
+    #[test]
+    fn test_kde_layout_contents_move_to_front() {
+        let contents = "[Layout]\nLayoutList=us,de,ru\nUse=1\n";
+        let result = kde_layout_contents(contents, "de");
+        assert_eq!(result, "[Layout]\nLayoutList=de,us,ru\nUse=0\n");
+    }
+
+    #[test]
+    fn test_kde_layout_contents_already_first() {
+        let contents = "[Layout]\nLayoutList=de,us,ru\nUse=0\n";
+        let result = kde_layout_contents(contents, "de");
+        assert_eq!(result, "[Layout]\nLayoutList=de,us,ru\nUse=0\n");
+    }
+
+    #[test]
+    fn test_kde_layout_contents_preserves_other_keys() {
+        let contents = "[Layout]\nLayoutList=us,de\nUse=0\nOption=true\n";
+        let result = kde_layout_contents(contents, "de");
+        assert_eq!(
+            result,
+            "[Layout]\nLayoutList=de,us\nUse=0\nOption=true\n"
+        );
+    }
+
+    #[test]
+    fn test_kde_layout_contents_creates_section_when_missing() {
+        let contents = "[Other]\nfoo=bar\n";
+        let result = kde_layout_contents(contents, "us");
+        assert_eq!(result, "[Other]\nfoo=bar\n\n[Layout]\nLayoutList=us\nUse=0\n");
+    }
+
+    #[test]
+    fn test_kde_layout_contents_empty_file() {
+        let result = kde_layout_contents("", "us");
+        assert_eq!(result, "[Layout]\nLayoutList=us\nUse=0\n");
+    }
 }

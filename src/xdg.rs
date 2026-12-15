@@ -61,3 +61,18 @@ pub fn data_path<P>(path: P) -> Option<PathBuf>
         dir.join(path.as_ref())
     })
 }
+
+fn config_dir() -> Option<PathBuf> {
+    env::var_os("XDG_CONFIG_HOME")
+        .and_then(is_absolute_path)
+        .or_else(|| home_dir().map(|h| h.join(".config")))
+}
+
+/// Returns the path to the directory within the config dir
+pub fn config_path<P>(path: P) -> Option<PathBuf>
+    where P: AsRef<Path>
+{
+    config_dir().map(|dir| {
+        dir.join(path.as_ref())
+    })
+}
