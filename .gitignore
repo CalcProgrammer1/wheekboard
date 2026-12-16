@@ -22,3 +22,5 @@ vgdump
 \#*#
 .\#*
 AppDir/
+appimagetool-aarch64.AppImage
+appimagetool-x86_64.AppImage
