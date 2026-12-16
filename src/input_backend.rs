@@ -35,6 +35,7 @@ pub trait InputBackend {
     fn has_virtual_keyboard(&self) -> bool { false }
     /// Backend-specific handling for backends without a virtual keyboard
     /// (e.g. KDE Plasma input-method without virtual keyboard).
+    fn needs_client_repeat(&self) -> bool { false }
     fn press_without_virtual_keyboard(
         &mut self,
         _data: SubmitData,

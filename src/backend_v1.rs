@@ -24,7 +24,7 @@ impl InputBackend for WaylandV1Backend {
     fn is_available(&self) -> bool { self.imservice.is_some() || self.has_virtual_keyboard }
     fn is_active(&self) -> bool { self.imservice.as_ref().map(|i| i.is_active()).unwrap_or(false) }
     fn has_virtual_keyboard(&self) -> bool { self.has_virtual_keyboard }
-
+    fn needs_client_repeat(&self) -> bool { !self.has_virtual_keyboard }
     fn commit_string(&mut self, text: &str) -> Result<(), BackendError> {
         if let Some(imservice) = &self.imservice {
             let cstr = std::ffi::CString::new(text).map_err(|_| BackendError::NotActive)?;

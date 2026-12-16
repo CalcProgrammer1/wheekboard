@@ -17,7 +17,13 @@
  * and those events SHOULD NOT cause any lost events.
  * */
 
+use std::cell::RefCell;
 use std::collections::HashSet;
+use std::ffi::CString;
+use std::rc::{Rc, Weak};
+use std::time::Duration;
+
+use glib::SourceId;
 
 use crate::action::{ KeySym, Modifier };
 use crate::input_backend::{ InputBackend, SubmitData, SubmittedAction };
@@ -28,6 +34,11 @@ use crate::vkeyboard;
 
 // traits
 use std::iter::FromIterator;
+
+/// Initial hold delay before client-side key repeat begins.
+const REPEAT_DELAY: Duration = Duration::from_millis(500);
+/// Interval between repeated key events (~30 Hz).
+const REPEAT_INTERVAL: Duration = Duration::from_millis(33);
 
 /// Gathers stuff defined in C or called by C
 pub mod c {
@@ -46,6 +57,9 @@ pub mod c {
         time: u32,
     ) {
         let submission = submission.clone_ref();
+        // Ensure weak self-reference is registered so the repeat timer
+        // can borrow `Submission` without changing the C constructor signature.
+        submission.borrow_mut().set_self_ref(Rc::downgrade(&submission));
         let mut submission = submission.borrow_mut();
         let layout = unsafe { &*layout };
         submission.use_layout(&layout.shape, Timestamp(time));
@@ -64,12 +78,34 @@ pub mod c {
 #[derive(Clone, Copy)]
 pub struct Timestamp(pub u32);
 
+#[derive(Clone)]
+enum OwnedSubmitData {
+    Text(CString),
+    Erase,
+    Keycodes,
+}
+
+#[derive(Clone)]
+struct HeldRepeat {
+    key_id: KeyStateId,
+    data: OwnedSubmitData,
+    keycodes: Vec<KeyCode>,
+    keysyms: Vec<KeySym>,
+}
+
+struct RepeatController {
+    timer: Option<SourceId>,
+    held: Option<HeldRepeat>,
+}
+
 pub struct Submission {
     backend: Box<dyn InputBackend>,
     modifiers_active: Vec<(KeyStateId, Modifier)>,
     pressed: Vec<(KeyStateId, SubmittedAction)>,
     keymap_fds: Vec<vkeyboard::c::KeyMap>,
     keymap_idx: Option<usize>,
+    self_ref: Weak<RefCell<Submission>>,
+    repeat: Rc<RefCell<RepeatController>>,
 }
 
 impl Submission {
@@ -80,19 +116,107 @@ impl Submission {
             pressed: Vec::new(),
             keymap_fds: Vec::new(),
             keymap_idx: None,
+            self_ref: Weak::new(),
+            repeat: Rc::new(RefCell::new(RepeatController {
+                timer: None,
+                held: None,
+            })),
         }
     }
 
-    /// Sends a submit text event if possible;
-    /// otherwise sends key press and makes a note of it
-    pub fn handle_press(
+    /// Registers a weak self-reference to the outer `Rc<RefCell<Submission>>`
+    /// so GLib repeat timers can invoke `tick_repeat` safely.
+    pub fn set_self_ref(&mut self, weak: Weak<RefCell<Submission>>) {
+        if self.self_ref.strong_count() == 0 {
+            self.self_ref = weak;
+        }
+    }
+
+    fn cancel_repeat(&self) {
+        let mut rep = self.repeat.borrow_mut();
+        if let Some(id) = rep.timer.take() {
+            id.remove();
+        }
+        rep.held = None;
+    }
+
+    fn start_repeat(&self, held: HeldRepeat) {
+        self.cancel_repeat();
+
+        let weak_sub = self.self_ref.clone();
+        if weak_sub.strong_count() == 0 {
+            return;
+        }
+
+        self.repeat.borrow_mut().held = Some(held);
+        let repeat_ref = self.repeat.clone();
+
+        let delay_id = glib::timeout_add_local_once(REPEAT_DELAY, move || {
+            let Some(sub_rc) = weak_sub.upgrade() else {
+                repeat_ref.borrow_mut().held = None;
+                return;
+            };
+            if repeat_ref.borrow().held.is_none() {
+                return;
+            }
+
+            sub_rc.borrow_mut().tick_repeat();
+
+            let weak_inner = Rc::downgrade(&sub_rc);
+            let repeat_inner = repeat_ref.clone();
+            let interval_id = glib::timeout_add_local(REPEAT_INTERVAL, move || {
+                if repeat_inner.borrow().held.is_none() {
+                    return glib::ControlFlow::Break;
+                }
+                let Some(sub_rc) = weak_inner.upgrade() else {
+                    repeat_inner.borrow_mut().held = None;
+                    return glib::ControlFlow::Break;
+                };
+                sub_rc.borrow_mut().tick_repeat();
+                glib::ControlFlow::Continue
+            });
+
+            repeat_ref.borrow_mut().timer = Some(interval_id);
+        });
+
+        self.repeat.borrow_mut().timer = Some(delay_id);
+    }
+
+    fn tick_repeat(&mut self) {
+        let Some(held) = self.repeat.borrow().held.clone() else {
+            return;
+        };
+        let time = Timestamp(0);
+
+        // For raw keycodes without a virtual keyboard, the initial press leaves
+        // the key depressed until release; pulse a release before re-pressing
+        // so the compositor/app registers a repeat stroke.
+        if !self.backend.has_virtual_keyboard()
+            && matches!(held.data, OwnedSubmitData::Keycodes)
+            && held.keysyms.is_empty()
+            && held.keycodes.len() == 1
+        {
+            if let Some(kc) = held.keycodes.first() {
+                let _ = self.backend.send_key(kc.code, false, time.0);
+            }
+        }
+
+        let data = match &held.data {
+            OwnedSubmitData::Text(text) => SubmitData::Text(text),
+            OwnedSubmitData::Erase => SubmitData::Erase,
+            OwnedSubmitData::Keycodes => SubmitData::Keycodes,
+        };
+
+        let _ = self.submit_once(data, &held.keycodes, &held.keysyms, time);
+    }
+
+    fn submit_once(
         &mut self,
-        key_id: KeyStateId,
         data: SubmitData,
         keycodes: &Vec<KeyCode>,
         keysyms: &Vec<KeySym>,
         time: Timestamp,
-    ) {
+    ) -> SubmittedAction {
         let mods_are_on = !self.modifiers_active.is_empty();
 
         let was_committed_as_text = if !mods_are_on {
@@ -104,7 +228,7 @@ impl Submission {
             false
         };
 
-        let submit_action = match was_committed_as_text {
+        match was_committed_as_text {
             true => SubmittedAction::IMService,
             false => {
                 if !self.backend.has_virtual_keyboard() {
@@ -143,11 +267,51 @@ impl Submission {
                     SubmittedAction::VirtualKeyboard(keycodes.clone())
                 }
             },
+        }
+    }
+
+    /// Sends a submit text event if possible;
+    /// otherwise sends key press and makes a note of it
+    pub fn handle_press(
+        &mut self,
+        key_id: KeyStateId,
+        data: SubmitData,
+        keycodes: &Vec<KeyCode>,
+        keysyms: &Vec<KeySym>,
+        time: Timestamp,
+    ) {
+        self.cancel_repeat();
+
+        let owned_data = match &data {
+            SubmitData::Text(text) => OwnedSubmitData::Text((*text).clone()),
+            SubmitData::Erase => OwnedSubmitData::Erase,
+            SubmitData::Keycodes => OwnedSubmitData::Keycodes,
         };
-        self.pressed.push((key_id, submit_action));
+
+        let submit_action = self.submit_once(data, keycodes, keysyms, time);
+        self.pressed.push((key_id.clone(), submit_action));
+
+        let is_repeatable = match &owned_data {
+            OwnedSubmitData::Erase => true,
+            OwnedSubmitData::Text(text) => !text.to_bytes().is_empty(),
+            OwnedSubmitData::Keycodes => keycodes.len() == 1 || keysyms.len() == 1,
+        };
+
+        if self.backend.needs_client_repeat() && is_repeatable {
+            self.start_repeat(HeldRepeat {
+                key_id,
+                data: owned_data,
+                keycodes: keycodes.clone(),
+                keysyms: keysyms.clone(),
+            });
+        }
     }
     
     pub fn handle_release(&mut self, key_id: KeyStateId, time: Timestamp) {
+        if self.repeat.borrow().held.as_ref().map(|h| &h.key_id) == Some(&key_id) {
+            self.cancel_repeat();
+        }
+
         let index = self.pressed.iter().position(|(id, _)| *id == key_id);
         if let Some(index) = index {
             let (_id, action) = self.pressed.remove(index);
@@ -276,6 +440,8 @@ impl Submission {
     }
     
     pub fn use_layout(&mut self, layout: &layout::LayoutData, time: Timestamp) {
+        self.cancel_repeat();
+
         self.keymap_fds = layout.keymaps.iter()
             .map(|keymap_str| vkeyboard::c::KeyMap::from_cstr(
                 keymap_str.as_c_str()
