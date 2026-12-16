@@ -394,7 +394,7 @@ mod tests {
 
         // 100 logical pixels at 1.5x scale = 150 physical pixels.
         // as_scaled_ceiling should produce 150 (exact).
-        let (state, cmds) = state.update(Command::Show {
+        let (_state, cmds) = state.update(Command::Show {
             output,
             height: PixelSize { pixels: 150, factor: 1.5 },
         });

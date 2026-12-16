@@ -172,8 +172,6 @@ impl InputBackend for UinputBackend {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
     fn test_xkb_to_evdev_conversion() {
         let xkb_keycode = crate::keycodes::KEY_A + crate::input_backend::XKB_KEYCODE_OFFSET;

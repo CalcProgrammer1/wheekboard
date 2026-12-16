@@ -209,7 +209,7 @@ fn get_kde_input_sources() -> Vec<(String, String)> {
     };
     let contents = match fs::read_to_string(&path) {
         Ok(contents) => contents,
-        Err(error) => {
+        Err(_error) => {
             return Vec::new();
         }
     };
@@ -222,7 +222,7 @@ fn get_kde_input_sources() -> Vec<(String, String)> {
 fn get_system_fallback_layouts() -> Vec<(String, String)> {
     let output = match Command::new("setxkbmap").arg("-query").output() {
         Ok(output) => output,
-        Err(error) => {
+        Err(_error) => {
             return Vec::new();
         }
     };
