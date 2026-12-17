@@ -47,7 +47,7 @@ build_meson:
     expire_in: 3h
   script:
     - apt-get -y build-dep .
-    - apt-get -y install libxml2-utils
+    - apt-get -y install libxml2-utils git
     - meson . _build/ -Ddepdatadir=/usr/share -Dfind_orphans=true --werror
     - ninja -C _build install
   except:
@@ -69,7 +69,7 @@ build_deb_amd64:
   script:
     - rm -f ../*.deb
     - apt-get -y build-dep .
-    - apt-get -y install devscripts
+    - apt-get -y install devscripts git
     - REV=$(git log -1 --format=%h)
     - VER=$(dpkg-parsechangelog -SVersion)
     - DEBFULLNAME="Librem5 CI"
@@ -95,7 +95,7 @@ build_deb_arm64:
   script:
     - rm -f ../*.deb
     - apt-get -y build-dep .
-    - apt-get -y install devscripts
+    - apt-get -y install devscripts git
     - REV=$(git log -1 --format=%h)
     - VER=$(dpkg-parsechangelog -SVersion)
     - DEBFULLNAME="Librem5 CI"
@@ -163,7 +163,7 @@ build_appimage_amd64:
     APPVERSION: 1.44.0-alpha0
   script:
     - apt-get -y update
-    - apt-get -y install wget build-essential
+    - apt-get -y install git wget build-essential
     - |
       if [ ! -f appimagetool-x86_64.AppImage ]; then
         wget -q "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage"
@@ -190,7 +190,7 @@ build_appimage_arm64:
     APPVERSION: 1.44.0-alpha0
   script:
     - apt-get -y update
-    - apt-get -y install wget build-essential
+    - apt-get -y install git wget build-essential
     - |
       if [ ! -f appimagetool-aarch64.AppImage ]; then
         wget -q "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-aarch64.AppImage"
@@ -222,7 +222,7 @@ build_rpm_x86_64:
     RPM_VERSION: 1.44.0
   script:
     - dnf -y update
-    - dnf -y install rpm-build rpmdevtools dnf5-plugins
+    - dnf -y install rpm-build rpmdevtools dnf5-plugins git
     - dnf -y builddep rpm/wheekboard.spec
     - rpmdev-setuptree
     - tar --exclude='.git' --exclude='rpmbuild' -czf ~/rpmbuild/SOURCES/wheekboard-${RPM_VERSION}.tar.gz
@@ -249,7 +249,7 @@ build_rpm_arm64:
     RPM_VERSION: 1.44.0
   script:
     - dnf -y update
-    - dnf -y install rpm-build rpmdevtools dnf5-plugins
+    - dnf -y install rpm-build rpmdevtools dnf5-plugins git
     - dnf -y builddep rpm/wheekboard.spec
     - rpmdev-setuptree
     - tar --exclude='.git' --exclude='rpmbuild' -czf ~/rpmbuild/SOURCES/wheekboard-${RPM_VERSION}.tar.gz
@@ -289,8 +289,8 @@ build_rpm_arm64:
       wayland-dev wayland-protocols libxkbcommon-dev xvfb-run
     - abuild-keygen -a -n
     - cp ~/.config/abuild/*.pub /etc/apk/keys/
-    - tar --exclude=.git --exclude=alpine --exclude=_build --exclude=AppDir --exclude=vendor
-      --exclude=target --exclude="*.deb" --exclude="*.apk" -czf "alpine/wheekboard-${PKGVER}.tar.gz"
+    - tar --exclude=alpine --exclude=_build --exclude=AppDir --exclude=vendor --exclude=target
+      --exclude="*.deb" --exclude="*.apk" -czf "alpine/wheekboard-${PKGVER}.tar.gz"
       --transform "s|^\.|wheekboard-${PKGVER}|" .
     - cd alpine
     - abuild -F checksum

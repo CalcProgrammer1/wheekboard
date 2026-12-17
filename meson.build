@@ -70,6 +70,17 @@ conf_data = configuration_data()
 conf_data.set_quoted('GETTEXT_PACKAGE', 'wheekboard')
 conf_data.set_quoted('LOCALEDIR', localedir)
 
+# Add version information (using positional placeholders @0@ and @1@)
+conf_data.set('0', meson.project_version())
+
+# Try to get git commit hash, fall back to "unknown" if not available
+git_hash = run_command('git', 'rev-parse', 'HEAD', check: false)
+if git_hash.returncode() == 0
+    conf_data.set('1', git_hash.stdout().strip())
+else
+    conf_data.set('1', 'unknown')
+endif
+
 summary = [
         '',
         '------------------',

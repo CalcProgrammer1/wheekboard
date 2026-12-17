@@ -389,6 +389,7 @@ main (int argc, char **argv)
 
     static char *backend = NULL;
     static gboolean force_show = FALSE;
+    static gboolean show_version = FALSE;
     static gdouble scale_in_horizontal = -1.0;
     static gdouble scale_in_vertical = -1.0;
     static gboolean fit_panel = FALSE;
@@ -396,9 +397,14 @@ main (int argc, char **argv)
     static char *theme = NULL;
     static char *preferred_overlay = NULL;
     static gboolean debug_enabled = FALSE;
+
+    g_autoptr (GString) help_text = g_string_new ("- wheekboard: An on screen keyboard");
+    g_string_append_printf (help_text, "\n  Version: %s (git: %s)",
+                            WHEEKBOARD_VERSION, WHEEKBOARD_VERSION_GIT);
     const GOptionEntry options [] = {
         { "backend", 'b', 0, G_OPTION_ARG_STRING, &backend, "input backend (wayland_v1, wayland_v2, uinput)", "BACKEND" },
         { "force-show", 'f', 0, G_OPTION_ARG_NONE, &force_show, "Force the keyboard to be visible", NULL },
+        { "version", 'V', 0, G_OPTION_ARG_NONE, &show_version, "Show version information and exit", NULL },
         { "debug", 'd', 0, G_OPTION_ARG_NONE, &debug_enabled, "Enable debug output", NULL },
         { "scale-horizontal", 'h', 0, G_OPTION_ARG_DOUBLE, &scale_in_horizontal, "Percentage of screen height for keyboard height in landscape orientation", "PERCENT" },
         { "scale-vertical", 'v', 0, G_OPTION_ARG_DOUBLE, &scale_in_vertical, "Percentage of screen height for keyboard height in portrait orientation", "PERCENT" },
@@ -408,7 +414,7 @@ main (int argc, char **argv)
         { "overlay", 'o', 0, G_OPTION_ARG_STRING, &preferred_overlay, "Preferred overlay to display (emoji, terminal, full, full_compact)", "OVERLAY" },
         { NULL, 0, 0, G_OPTION_ARG_NONE, NULL, NULL, NULL }
     };
-    opt_context = g_option_context_new ("- A on screen keyboard");
+    opt_context = g_option_context_new (help_text->str);
 
     g_option_context_add_main_entries (opt_context, options, NULL);
     g_option_context_add_group (opt_context, gtk_get_option_group (TRUE));
@@ -417,9 +423,19 @@ main (int argc, char **argv)
         return 1;
     }
 
+    // Handle --version option
+    if (show_version) {
+        g_print ("wheekboard %s (git: %s)\n", WHEEKBOARD_VERSION, WHEEKBOARD_VERSION_GIT);
+        return 0;
+    }
+
     if (backend) {
         setenv ("WHEEKBOARD_BACKEND", backend, 1);
     }
+
+    // Set version environment variables for Rust code
+    setenv ("WHEEKBOARD_VERSION", WHEEKBOARD_VERSION, 1);
+    setenv ("WHEEKBOARD_VERSION_GIT", WHEEKBOARD_VERSION_GIT, 1);
 
     if (scale_in_horizontal >= 0.0 || scale_in_vertical >= 0.0 ||
         fit_panel || preferred_display || theme || preferred_overlay) {

@@ -22,6 +22,13 @@ use glib::variant::ToVariant;
 use gtk::prelude::*;
 use crate::logging::Warn;
 
+/// Get version information from environment variables set by the C code
+fn get_version_info() -> (String, String) {
+    let version = std::env::var("WHEEKBOARD_VERSION").unwrap_or_else(|_| "unknown".to_string());
+    let git_sha = std::env::var("WHEEKBOARD_VERSION_GIT").unwrap_or_else(|_| "unknown".to_string());
+    (version, git_sha)
+}
+
 pub mod c {
     use std::os::raw::c_char;
 
@@ -538,6 +545,20 @@ pub fn open_settings_dialog(backend_name: &'static str) {
     content.pack_start(&grid, true, true, 0);
 
     let mut row = 0;
+    // Version information
+    {
+        let (version, git_sha) = get_version_info();
+        let version_label = gtk::Label::new(Some(&format!("Version: {} (git: {})", version, git_sha)));
+        version_label.set_halign(gtk::Align::Start);
+        grid.attach(&version_label, 0, row, 2, 1);
+        row += 1;
+    }
+    // Separator
+    {
+        let separator = gtk::Separator::new(gtk::Orientation::Horizontal);
+        grid.attach(&separator, 0, row, 2, 1);
+        row += 1;
+    }
     // active backend
     {
         let backend_display = match backend_name {

@@ -88,6 +88,7 @@ if [ "${INSTALL_DEPS}" -eq 1 ]; then
         dconf-gsettings-backend \
         file \
         gettext \
+        git \
         hicolor-icon-theme \
         meson \
         ninja-build \

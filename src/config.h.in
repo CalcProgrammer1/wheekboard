@@ -8,3 +8,7 @@
 #mesondefine GETTEXT_PACKAGE
 
 #mesondefine LOCALEDIR
+
+/* Version information */
+#define WHEEKBOARD_VERSION "@0@"
+#define WHEEKBOARD_VERSION_GIT "@1@"
