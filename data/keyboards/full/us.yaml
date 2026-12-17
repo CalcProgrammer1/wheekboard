@@ -21,8 +21,8 @@ views:
         - "Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 BackSpace"
         - "Tab q w e r t y u i o p [ ] \\"
         - "preferences a s d f g h j k l ; ' Return"
-        - "Upper z x c v b n m , . / ↑ Del"
-        - "Ctrl Fn Alt space Alt ← ↓ →"
+        - "Upper z x c v b n m , . / PgUp Del"
+        - "Ctrl Fn Alt space Alt Home PgDn End"
 
 buttons:
     Fn:
