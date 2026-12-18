@@ -672,6 +672,17 @@ pub fn open_settings_dialog(backend_name: &'static str) {
         let sw = gtk::Switch::new();
         settings.bind("allow-sliding", &sw, "active").build();
         grid.attach(&sw, 1, row, 1, 1);
+        row += 1;
+    }
+    // ignore physical keyboard
+    {
+        let label = gtk::Label::new(Some("Ignore physical keyboard presence"));
+        label.set_halign(gtk::Align::Start);
+        grid.attach(&label, 0, row, 1, 1);
+        let sw = gtk::Switch::new();
+        settings.bind("ignore-physical-keyboard", &sw, "active").build();
+        grid.attach(&sw, 1, row, 1, 1);
+        row += 1;
     }
 
     dialog.connect_response(|d, _| {

@@ -151,6 +151,16 @@ $ gsettings set com.gitlab.CalcProgrammer1.Wheekboard visibility Auto
 input field requests it. `Show` forces the panel to stay visible and `Hide`
 forces it to stay hidden.
 
+By default, wheekboard will automatically open even if a physical keyboard
+is detected. This is useful on devices without physical keyboards, or when
+you want the virtual keyboard to appear alongside a physical keyboard.
+To prevent wheekboard from opening when a physical keyboard is present,
+set this to `false`:
+
+```sh
+$ gsettings set com.gitlab.CalcProgrammer1.Wheekboard ignore-physical-keyboard false
+```
+
 All of these settings are also available through the "Keyboard Settings" entry
 in the keyboard's popover menu, which opens a settings dialog.
 

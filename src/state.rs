@@ -333,20 +333,27 @@ impl Application {
                     im: InputMethod::Active(new_im),
                     ..self
                 },
-                // For changes in active state, remove user's visibility override.
-                // Both cases spelled out explicitly, rather than by the wildcard,
-                // to not lose the notion that it's the opposition that matters
+                // Keep ForcedHidden active even when a text field gains focus,
+                // so sm.puri.OSK0 SetVisible(false) continues suppressing Auto-show
+                // until SetVisible(true) is called.
+                (InputMethod::InactiveSince(_old), InputMethod::Active(new_im), visibility::State::ForcedHidden)
+                => Self {
+                    im: InputMethod::Active(new_im),
+                    visibility_override: visibility::State::ForcedHidden,
+                    ..self
+                },
                 (InputMethod::InactiveSince(_old), InputMethod::Active(new_im), _)
                 => Self {
                     im: InputMethod::Active(new_im),
                     visibility_override: visibility::State::NotForced,
                     ..self
                 },
-                // Avoid triggering animation when old state was forced hidden
+                // Preserve ForcedHidden when input focus is lost too,
+                // while still avoiding the hide-timeout animation.
                 (InputMethod::Active(_old), InputMethod::InactiveSince(_since), visibility::State::ForcedHidden)
                 => Self {
                     im: InputMethod::InactiveSince(now - animation::HIDING_TIMEOUT * 2),
-                    visibility_override: visibility::State::NotForced,
+                    visibility_override: visibility::State::ForcedHidden,
                     ..self
                 },
                 (InputMethod::Active(_old), InputMethod::InactiveSince(since), _)
@@ -355,12 +362,8 @@ impl Application {
                     visibility_override: visibility::State::NotForced,
                     ..self
                 },
-                // This is a weird case, there's no need to update an inactive state.
-                // But it's not wrong, just superfluous.
                 (InputMethod::InactiveSince(old), InputMethod::InactiveSince(_new), _)
                 => Self {
-                    // New is going to be newer than old, so it can be ignored.
-                    // It was already inactive at that moment.
                     im: InputMethod::InactiveSince(old),
                     ..self
                 },
@@ -600,21 +603,31 @@ impl ActorState for Application {
                     };
 
                     let manual_visibility = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard").string("visibility");
+                    let ignore_physical_keyboard = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard").boolean("ignore-physical-keyboard");
                     match manual_visibility.as_str() {
                         "Show" => visible,
                         "Hide" => animation::Outcome::Hidden,
-                        _ => match (self.physical_keyboard, self.visibility_override) {
-                            (_, visibility::State::ForcedHidden) => animation::Outcome::Hidden,
-                            (_, visibility::State::ForcedVisible) => visible,
-                            (Presence::Present, visibility::State::NotForced) => animation::Outcome::Hidden,
-                            (Presence::Missing, visibility::State::NotForced) => match self.im {
-                                InputMethod::Active(_) => visible,
-                                InputMethod::InactiveSince(since) => {
-                                    if now < since + animation::HIDING_TIMEOUT { visible }
-                                    else { animation::Outcome::Hidden }
+                        _ => {
+                            // Effective physical keyboard presence:
+                            // If ignore-physical-keyboard is true, treat Present as Missing.
+                            let effective_physical_keyboard = if ignore_physical_keyboard {
+                                Presence::Missing
+                            } else {
+                                self.physical_keyboard
+                            };
+                            match (effective_physical_keyboard, self.visibility_override) {
+                                (_, visibility::State::ForcedHidden) => animation::Outcome::Hidden,
+                                (_, visibility::State::ForcedVisible) => visible,
+                                (Presence::Present, visibility::State::NotForced) => animation::Outcome::Hidden,
+                                (Presence::Missing, visibility::State::NotForced) => match self.im {
+                                    InputMethod::Active(_) => visible,
+                                    InputMethod::InactiveSince(since) => {
+                                        if now < since + animation::HIDING_TIMEOUT { visible }
+                                        else { animation::Outcome::Hidden }
+                                    },
                                 },
-                            },
-                        },
+                            }
+                        }
                     }
                 }
             },
@@ -819,6 +832,11 @@ pub mod test {
 
     #[test]
     fn keyboard_present() {
+        // Test that when ignore-physical-keyboard is false, the keyboard hides
+        // when a physical keyboard is present
+        let settings = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
+        settings.set_boolean("ignore-physical-keyboard", false);
+
         let start = Instant::now(); // doesn't matter when. It would be better to have a reproducible value though
         let mut now = start;
         let state = Application {
@@ -833,7 +851,7 @@ pub mod test {
         assert_eq!(
             state.get_outcome(now).panel,
             animation::Outcome::Hidden,
-            "Failed to hide: {:?}",
+            "Failed to hide when physical keyboard present and ignored=false: {:?}",
             now.saturating_duration_since(start),
         );
         
@@ -845,7 +863,7 @@ pub mod test {
         assert_eq!(
             state.get_outcome(now).panel,
             animation::Outcome::Hidden,
-            "Failed to remain hidden: {:?}",
+            "Failed to remain hidden when ignored=false: {:?}",
             now.saturating_duration_since(start),
         );
 
@@ -855,10 +873,35 @@ pub mod test {
         assert_matches!(
             state.get_outcome(now).panel,
             animation::Outcome::Visible{..},
-            "Failed to appear: {:?}",
+            "Failed to appear when physical keyboard absent and ignored=false: {:?}",
             now.saturating_duration_since(start),
         );
+    }
 
+    #[test]
+    fn keyboard_present_ignored() {
+        // Test that when ignore-physical-keyboard is true (default), the keyboard
+        // can open even when a physical keyboard is detected
+        let settings = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
+        settings.set_boolean("ignore-physical-keyboard", true);
+
+        let start = Instant::now();
+        let mut now = start;
+        let state = Application {
+            im: InputMethod::Active(imdetails_new()),
+            physical_keyboard: Presence::Present,  // Physical keyboard is present
+            visibility_override: visibility::State::NotForced,
+            ..application_with_fake_output(start)
+        };
+
+        // With ignore-physical-keyboard=true and a physical keyboard present,
+        // the keyboard should be able to open (visibility is NotForced and IM is Active)
+        let outcome = state.get_outcome(now);
+        assert_matches!(
+            outcome.panel,
+            animation::Outcome::Visible{..},
+            "Keyboard should be visible when ignored=true even with physical keyboard"
+        );
     }
 
 // scaling-tests

@@ -393,6 +393,8 @@ main (int argc, char **argv)
     static gdouble scale_in_horizontal = -1.0;
     static gdouble scale_in_vertical = -1.0;
     static gboolean fit_panel = FALSE;
+    static gboolean ignore_physical_keyboard_flag = FALSE;  // TRUE if --ignore-physical-keyboard passed
+    static gboolean no_ignore_physical_keyboard_flag = FALSE;  // TRUE if --no-ignore-physical-keyboard passed
     static char *preferred_display = NULL;
     static char *theme = NULL;
     static char *preferred_overlay = NULL;
@@ -409,6 +411,8 @@ main (int argc, char **argv)
         { "scale-horizontal", 'h', 0, G_OPTION_ARG_DOUBLE, &scale_in_horizontal, "Percentage of screen height for keyboard height in landscape orientation", "PERCENT" },
         { "scale-vertical", 'v', 0, G_OPTION_ARG_DOUBLE, &scale_in_vertical, "Percentage of screen height for keyboard height in portrait orientation", "PERCENT" },
         { "fit-panel", 'p', 0, G_OPTION_ARG_NONE, &fit_panel, "Set layout-shape-changes-to-fit-panel to true", NULL },
+        { "ignore-physical-keyboard", 0, 0, G_OPTION_ARG_NONE, &ignore_physical_keyboard_flag, "Allow the keyboard to open even with a physical keyboard present", NULL },
+        { "no-ignore-physical-keyboard", 'i', 0, G_OPTION_ARG_NONE, &no_ignore_physical_keyboard_flag, "Prevent the keyboard from opening when a physical keyboard is present", NULL },
         { "preferred-display", 0, 0, G_OPTION_ARG_STRING, &preferred_display, "Preferred display for the keyboard (name or index)", "DISPLAY" },
         { "theme", 't', 0, G_OPTION_ARG_STRING, &theme, "Keyboard theme (name)", "THEME" },
         { "overlay", 'o', 0, G_OPTION_ARG_STRING, &preferred_overlay, "Preferred overlay to display (emoji, terminal, full, full_compact)", "OVERLAY" },
@@ -438,7 +442,8 @@ main (int argc, char **argv)
     setenv ("WHEEKBOARD_VERSION_GIT", WHEEKBOARD_VERSION_GIT, 1);
 
     if (scale_in_horizontal >= 0.0 || scale_in_vertical >= 0.0 ||
-        fit_panel || preferred_display || theme || preferred_overlay) {
+        fit_panel || ignore_physical_keyboard_flag || no_ignore_physical_keyboard_flag ||
+        preferred_display || theme || preferred_overlay) {
         settings = g_settings_new ("com.gitlab.CalcProgrammer1.Wheekboard");
     }
 
@@ -480,6 +485,12 @@ main (int argc, char **argv)
     if (preferred_overlay) {
         g_settings_set_string (settings, "preferred-overlay", preferred_overlay);
         g_free (preferred_overlay);
+    }
+    // Set ignore-physical-keyboard from command line if provided
+    if (no_ignore_physical_keyboard_flag) {
+        g_settings_set_boolean (settings, "ignore-physical-keyboard", FALSE);
+    } else if (ignore_physical_keyboard_flag) {
+        g_settings_set_boolean (settings, "ignore-physical-keyboard", TRUE);
     }
     if (settings) {
         g_settings_sync ();

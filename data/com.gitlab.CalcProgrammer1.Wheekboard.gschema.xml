@@ -97,6 +97,16 @@
         An empty string means no preferred overlay.
       </description>
     </key>
+    <key name='ignore-physical-keyboard' type='b'>
+      <default>true</default>
+      <summary>Allow keyboard to open when physical keyboard is present</summary>
+      <description>
+        When set to true (the default), wheekboard can automatically open even
+        if a physical keyboard is detected. When set to false, wheekboard will
+        only open when no physical keyboard is present, to avoid conflicts with
+        hardware keyboards.
+      </description>
+    </key>
   </schema>
 </schemalist>
 
