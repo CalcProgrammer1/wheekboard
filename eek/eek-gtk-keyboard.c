@@ -106,6 +106,10 @@ eek_gtk_keyboard_real_draw (GtkWidget *self,
         return FALSE;
     }
 
+    if (allocation.width <= 1 || allocation.height <= 1) {
+        return FALSE;
+    }
+
     if (!priv->renderer) {
         PangoContext *pcontext = gtk_widget_get_pango_context (self);
 
@@ -135,13 +139,14 @@ eek_gtk_keyboard_real_size_allocate (GtkWidget     *self,
     EekGtkKeyboardPrivate *priv =
         eek_gtk_keyboard_get_instance_private (keyboard);
 
-    if (priv->renderer) {
+    GTK_WIDGET_CLASS (eek_gtk_keyboard_parent_class)->
+        size_allocate (self, allocation);
+
+    if (priv->renderer && priv->keyboard) {
         set_allocation_size (keyboard, priv->keyboard->layout,
             allocation->width, allocation->height);
     }
-
-    GTK_WIDGET_CLASS (eek_gtk_keyboard_parent_class)->
-        size_allocate (self, allocation);
+    gtk_widget_queue_draw (self);
 }
 
 #ifdef HAVE_LIBFEEDBACK

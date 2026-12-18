@@ -226,15 +226,17 @@ fn get_kde_input_sources() -> Vec<(String, String)> {
 /// Last-resort fallback: reads the currently active XKB layout(s) from
 /// `setxkbmap -query`. This ensures at least one layout is offered when
 /// neither GNOME gsettings nor KDE kxkbrc have any sources configured.
+/// Always returns at least "us" as a last resort.
 fn get_system_fallback_layouts() -> Vec<(String, String)> {
+    let fallback = vec![("xkb".to_string(), "us".to_string())];
     let output = match Command::new("setxkbmap").arg("-query").output() {
         Ok(output) => output,
         Err(_error) => {
-            return Vec::new();
+            return fallback;
         }
     };
     if !output.status.success() {
-        return Vec::new();
+        return fallback;
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
     let layout_line = stdout.lines().find(|line| {
@@ -242,15 +244,23 @@ fn get_system_fallback_layouts() -> Vec<(String, String)> {
     });
     let layout_line = match layout_line {
         Some(line) => line,
-        None => return Vec::new(),
+        None => {
+            return fallback;
+        }
     };
     let value = layout_line.splitn(2, ':').nth(1).unwrap_or("").trim();
-    value
+    let layouts: Vec<(String, String)> = value
         .split(',')
         .map(|name| name.trim())
         .filter(|name| !name.is_empty())
         .map(|name| ("xkb".to_string(), name.to_string()))
-        .collect()
+        .collect();
+    
+    if layouts.is_empty() {
+        fallback
+    } else {
+        layouts
+    }
 }
 
 /// Finds the `[Layout]` section in an ini-style file, returning the range of

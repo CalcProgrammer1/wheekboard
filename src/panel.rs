@@ -28,7 +28,9 @@
  * will have to be taken into account later.
  */
 
+use crate::actors::popover;
 use crate::logging;
+use crate::main;
 use crate::outputs::OutputId;
 use crate::util::c::Wrapped;
 use crate::util::{scaled_ceil, scaled_floor};
@@ -66,7 +68,10 @@ pub mod c {
         // it's getting too coupled to glib.
         glib::idle_add_local(move || {
             let panel = panel.clone_ref();
-            panel.borrow_mut().set_configured(Size{width, height});
+            let layout_to_reapply = panel.borrow_mut().set_configured(Size{width, height});
+            if let Some((layout, popover, hint_manager)) = layout_to_reapply {
+                main::apply_set_layout(layout, &popover, hint_manager);
+            }
             glib::ControlFlow::Break
         });
     }
@@ -148,27 +153,54 @@ pub struct Manager {
     // It's here because State doesn't need to become more complex
     // until this becomes properly used.
     debug: bool,
+    popover: popover::Destination,
+    hint_manager: main::c::HintManager,
+    last_layout: Option<main::commands::SetLayout>,
 }
 
 impl Manager {
-    pub fn new(panel: c::PanelManager) -> Self {
+    pub fn new(
+        panel: c::PanelManager,
+        popover: popover::Destination,
+        hint_manager: main::c::HintManager,
+    ) -> Self {
         Self {
             panel,
             state: State::Hidden,
             debug: false,
+            popover,
+            hint_manager,
+            last_layout: None,
         }
     }
+
+    pub fn set_last_layout(&mut self, layout: main::commands::SetLayout) {
+        self.last_layout = Some(layout);
+    }
+
     // TODO: mabe send the allocated size back to state::State,
     // to perform layout adjustments
-    fn set_configured(&mut self, size: Size) {
+    fn set_configured(
+        &mut self,
+        size: Size,
+    ) -> Option<(main::commands::SetLayout, popover::Destination, main::c::HintManager)> {
         if self.debug {
             eprintln!("Panel received configure {:?}", &size);
         }
 
+        let was_requested = matches!(self.state, State::SizeRequested { .. });
         self.state = self.state.clone().configure(size);
 
         if self.debug {
             eprintln!("Panel now {:?}", &self.state);
+        }
+
+        if was_requested {
+            self.last_layout
+                .clone()
+                .map(|layout| (layout, self.popover.clone(), self.hint_manager))
+        } else {
+            None
         }
     }
 

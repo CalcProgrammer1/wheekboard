@@ -18,6 +18,7 @@ use crate::outputs::{Millimeter, OutputId, OutputState};
 use crate::panel;
 use crate::panel::PixelSize;
 use crate::popover;
+use crate::resources;
 use gio::Settings;
 use gio::prelude::SettingsExt;
 use std::cmp;
@@ -156,25 +157,27 @@ impl event_loop::Outcome for Outcome {
         // Compare the old and new states as not to flood with updates,
         // which may look up in the file system.
         use crate::animation::Outcome::*;
-        let layout_selection = match &new_state.panel {
-            Visible{ contents: new_contents, ..} => {
-                let same
-                    = if let Visible { contents, .. } = &self.panel {
-                        contents == new_contents
-                    } else {
-                        false
-                    };
-
-                if !same {
+        let layout_selection = match (&self.panel, &new_state.panel) {
+            (_, animation::Outcome::Hidden) => None,
+            (animation::Outcome::Hidden, Visible { contents: new_contents, .. }) => {
+                Some(main::commands::SetLayout {
+                    description: new_contents.clone(),
+                })
+            }
+            (
+                Visible { contents: old_contents, .. },
+                Visible { contents: new_contents, .. },
+            ) => {
+                if old_contents != new_contents {
                     Some(main::commands::SetLayout {
-                        description: new_contents.clone()
+                        description: new_contents.clone(),
                     })
                 } else {
                     None
                 }
-            },
-            animation::Outcome::Hidden => None,
-        };        
+            }
+        };
+   
 
         Commands {
             panel_visibility,
@@ -238,10 +241,21 @@ impl Application {
         let preferred_overlay = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard")
             .string("preferred-overlay");
 
+        // Validate that preferred_overlay is a valid overlay name.
+        // If it's empty or not a valid overlay, default to empty string.
+        let valid_overlay = resources::get_overlays()
+            .contains(&preferred_overlay.as_str());
+        
+        let preferred_overlay = if preferred_overlay.is_empty() || !valid_overlay {
+            String::new()
+        } else {
+            preferred_overlay.to_string()
+        };
+
         let overlay_layout = if preferred_overlay.is_empty() {
             None
         } else {
-            Some(popover::LayoutId::Local(preferred_overlay.to_string()))
+            Some(popover::LayoutId::Local(preferred_overlay.clone()))
         };
 
         Self {
@@ -353,6 +367,9 @@ impl Application {
             },
             
             Event::LayoutChoice(layout_choice) => {
+                if layout_choice.name.is_empty() {
+                    return self;
+                }
                 // When the system keyboard layout changes (from gsettings),
                 // preserve the user's overlay preference. The overlay is stored
                 // separately via OverlayChanged event.

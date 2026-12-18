@@ -17,7 +17,7 @@ use glib::{ControlFlow, MainContext, Priority, Receiver};
 mod tray;
 
 
-mod c {
+pub(crate) mod c {
     use super::*;
     use gio::prelude::SettingsExt;
     use std::ffi::CString;
@@ -102,7 +102,7 @@ mod c {
         #[allow(improper_ctypes)]
         fn init_wayland(wayland: *mut Wayland);
         #[allow(improper_ctypes)]
-        fn eekboard_context_service_set_layout(service: HintManager, name: *const c_char, layout: *const layout::Layout, timestamp: u32);
+        pub(crate) fn eekboard_context_service_set_layout(service: HintManager, name: *const c_char, layout: *const layout::Layout, timestamp: u32);
         // This should probably only get called from the gtk main loop,
         // given that dbus handler is using glib.
         fn dbus_handler_set_visible(dbus: *const DBusHandler, visible: u8);
@@ -201,8 +201,20 @@ mod c {
         // Initialize popover's overlay from gsettings if a preferred overlay is saved
         let gsettings = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
         let preferred_overlay = gsettings.string("preferred-overlay");
+        
+        // Validate that preferred_overlay is a valid overlay name.
+        // If it's empty or not a valid overlay, default to empty string.
+        let valid_overlay = crate::resources::get_overlays()
+            .contains(&preferred_overlay.as_str());
+        
+        let preferred_overlay = if preferred_overlay.is_empty() || !valid_overlay {
+            String::new()
+        } else {
+            preferred_overlay.to_string()
+        };
+        
         if !preferred_overlay.is_empty() {
-            popover.clone_ref().send(actors::popover::Event::Overlay(Some(preferred_overlay.to_string())));
+            popover.clone_ref().send(actors::popover::Event::Overlay(Some(preferred_overlay.clone())));
         }
         popover.clone_ref().send(actors::popover::Event::BackendName(backend_name));
 
@@ -234,7 +246,11 @@ mod c {
         let receiver = unsafe { receiver.unwrap() };
         let receiver = Rc::try_unwrap(receiver).expect("References still present");
         let receiver = receiver.into_inner();
-        let panel_manager = Wrapped::new(panel::Manager::new(panel_manager));
+        let panel_manager = Wrapped::new(panel::Manager::new(
+            panel_manager,
+            popover.clone_ref(),
+            hint_manager,
+        ));
         let ctx = MainContext::default();
         let _acqu = ctx.acquire();
         receiver.attach(
@@ -264,7 +280,7 @@ mod c {
         dbus_handler: *const DBusHandler,
     ) {
         if let Some(visibility) = msg.panel_visibility {
-            panel::Manager::update(panel_manager, visibility);
+            panel::Manager::update(panel_manager.clone(), visibility);
         }
 
         if let Some(visible) = msg.dbus_visible_set {
@@ -273,26 +289,9 @@ mod c {
             }
         }
         
-        if let Some(commands::SetLayout { description }) = msg.layout_selection {
-            let animation::Contents {
-                name,
-                kind,
-                overlay_name,
-                purpose,
-            } = description;
-            popover.send(popover::Event::Overlay(overlay_name.clone()));
-            let layout = loading::load_layout(&name, kind, purpose, &overlay_name);
-            let layout = Box::into_raw(Box::new(layout));
-            // CSS can't express "+" in the class
-            let name = overlay_name.unwrap_or(name).replace('+', "_");
-            let name = CString::new(name).unwrap_or(
-                CString::new("").unwrap()
-            );
-            unsafe {
-                // Take out the pointer to a temp variable so that it outlives the set_layout call.
-                let name = name.as_ptr();
-                eekboard_context_service_set_layout(hint_manager, name, layout, 0);
-            }
+        if let Some(set_layout) = msg.layout_selection {
+            panel_manager.clone_ref().borrow_mut().set_last_layout(set_layout.clone());
+            apply_set_layout(set_layout, popover, hint_manager);
         }
     }
     
@@ -363,6 +362,32 @@ mod c {
 
 
 pub type EventLoop = event_loop::driver::Threaded<state::Application>;
+
+
+pub(crate) fn apply_set_layout(
+    set_layout: commands::SetLayout,
+    popover: &actors::popover::Destination,
+    hint_manager: c::HintManager,
+) {
+    use crate::actors::{Destination, popover};
+    let animation::Contents {
+        name,
+        kind,
+        overlay_name,
+        purpose,
+    } = set_layout.description;
+    popover.send(popover::Event::Overlay(overlay_name.clone()));
+    let layout = loading::load_layout(&name, kind, purpose, &overlay_name);
+    let layout = Box::into_raw(Box::new(layout));
+    // CSS can't express "+" in the class
+    let name = overlay_name.unwrap_or(name).replace('+', "_");
+    let name = std::ffi::CString::new(name).unwrap_or_else(|_| std::ffi::CString::new("").unwrap());
+    unsafe {
+        // Take out the pointer to a temp variable so that it outlives the set_layout call.
+        let name = name.as_ptr();
+        c::eekboard_context_service_set_layout(hint_manager, name, layout, 0);
+    }
+}
 
 
 pub mod commands {

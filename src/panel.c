@@ -53,6 +53,7 @@ on_surface_configure(struct squeek_panel_manager *self, PhoshLayerSurface *surfa
                  "configured-width", &width,
                  "configured-height", &height,
                  NULL);
+    gtk_widget_queue_draw(GTK_WIDGET(surface));
     squeek_panel_manager_configured(self, width, height);
 }
 
