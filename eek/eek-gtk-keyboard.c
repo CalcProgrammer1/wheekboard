@@ -38,6 +38,9 @@
 #include "src/popover.h"
 #include "src/submission.h"
 
+extern void wheekboard_haptics_press (void);
+extern void wheekboard_haptics_release (void);
+
 #ifdef HAVE_LIBFEEDBACK
 #define LIBFEEDBACK_USE_UNSTABLE_API
 #include <libfeedback.h>
@@ -149,22 +152,6 @@ eek_gtk_keyboard_real_size_allocate (GtkWidget     *self,
     gtk_widget_queue_draw (self);
 }
 
-#ifdef HAVE_LIBFEEDBACK
-static void
-on_event_triggered (LfbEvent      *event,
-                    GAsyncResult  *res,
-                    gpointer      unused)
-{
-    (void)unused;
-    g_autoptr (GError) err = NULL;
-
-    if (!lfb_event_trigger_feedback_finish (event, res, &err)) {
-        g_warning ("Failed to trigger feedback for '%s': %s",
-                   lfb_event_get_event (event), err->message);
-    }
-}
-#endif
-
 static void depress(EekGtkKeyboard *self,
                     gdouble x, gdouble y, guint32 time,
                     guint touch_seq)
@@ -204,6 +191,7 @@ static void release(EekGtkKeyboard *self, guint32 time, guint touch_seq)
                           priv->submission, priv->render_geometry.widget_to_layout, time,
                           priv->popover, priv->state_manager, self,
                           touch_seq);
+    wheekboard_haptics_release ();
 }
 
 /* Release all buttons (for mouse events) */
@@ -497,18 +485,7 @@ void
 eek_gtk_keyboard_emit_feedback (EekGtkKeyboard *self)
 {
     g_return_if_fail (EEK_IS_GTK_KEYBOARD (self));
-
-#ifdef HAVE_LIBFEEDBACK
-    EekGtkKeyboardPrivate *priv = eek_gtk_keyboard_get_instance_private (EEK_GTK_KEYBOARD (self));
-    if (priv->event) {
-        lfb_event_trigger_feedback_async (priv->event,
-                                          NULL,
-                                          (GAsyncReadyCallback)on_event_triggered,
-                                          NULL);
-    }
-#else
-    (void)self;
-#endif
+    wheekboard_haptics_press ();
 }
 
 EekRenderer *

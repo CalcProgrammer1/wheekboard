@@ -37,6 +37,7 @@ pub mod backend_v1;
 pub mod backend_v2;
 pub mod imservice_v1;
 pub mod imservice_v2;
+pub mod haptics;
 mod keyboard;
 pub mod keycodes;
 mod layout;
