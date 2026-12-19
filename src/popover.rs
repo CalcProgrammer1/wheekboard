@@ -684,6 +684,23 @@ pub fn open_settings_dialog(backend_name: &'static str) {
         grid.attach(&sw, 1, row, 1, 1);
         row += 1;
     }
+    // haptics backend
+    {
+        let label = gtk::Label::new(Some("Haptic feedback backend"));
+        label.set_halign(gtk::Align::Start);
+        grid.attach(&label, 0, row, 1, 1);
+        let combo = gtk::ComboBoxText::new();
+        for v in ["auto", "direct", "feedbackd", "disabled"].iter() {
+            combo.append(Some(v), v);
+        }
+        settings.bind("haptics-backend", &combo, "active-id").build();
+        // Connect a callback to reconfigure haptics when the setting changes
+        let _ = settings.connect_changed(Some("haptics-backend"), move |_settings, _key| {
+            crate::haptics::reconfigure();
+        });
+        grid.attach(&combo, 1, row, 1, 1);
+        row += 1;
+    }
 
     dialog.connect_response(|d, _| {
         unsafe { d.destroy(); }

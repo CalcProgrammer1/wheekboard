@@ -107,6 +107,17 @@
         hardware keyboards.
       </description>
     </key>
+  <key name="haptics-backend" type="s">
+    <choices>
+      <choice value="auto"/>
+      <choice value="direct"/>
+      <choice value="feedbackd"/>
+      <choice value="disabled"/>
+    </choices>
+    <default>'auto'</default>
+    <summary>Haptic feedback backend</summary>
+    <description>Which haptic feedback backend to use: 'auto' (prioritize feedbackd, fall back to direct hardware), 'direct' (bypass feedbackd and use hidraw/evdev/sysfs directly), 'feedbackd', or 'disabled'.</description>
+  </key>
   </schema>
 </schemalist>
 

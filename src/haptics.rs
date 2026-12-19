@@ -93,12 +93,13 @@ struct FfRumbleEffect {
     weak_magnitude: u16,
 }
 
-#[repr(C)]
+#[repr(C, align(8))]
 #[derive(Copy, Clone)]
 union FfEffectUnion {
     rumble: FfRumbleEffect,
     padding: [u8; 32],
 }
+const _: () = assert!(std::mem::size_of::<FfEffect>() == 48);
 
 #[repr(C)]
 struct FfEffect {
@@ -232,9 +233,14 @@ struct HapticsManager {
 impl HapticsManager {
     fn new() -> Self {
         Self {
-            backend: probe_backend(),
+            backend: probe_backend(configured_mode()),
             last_scan: Instant::now(),
         }
+    }
+
+    fn reconfigure(&mut self) {
+        self.backend = probe_backend(configured_mode());
+        self.last_scan = Instant::now();
     }
 
     fn trigger(&mut self, is_release: bool) {
@@ -242,7 +248,7 @@ impl HapticsManager {
         if matches!(self.backend, Backend::None)
             && self.last_scan.elapsed() >= Duration::from_secs(5)
         {
-            self.backend = probe_backend();
+            self.backend = probe_backend(configured_mode());
             self.last_scan = Instant::now();
         }
 
@@ -265,9 +271,36 @@ impl HapticsManager {
         }
 
         if needs_rescan {
-            self.backend = probe_backend();
+            self.backend = probe_backend(configured_mode());
             self.last_scan = Instant::now();
         }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum HapticsMode {
+    Auto,
+    Direct,
+    FeedbackdOnly,
+    Disabled,
+}
+
+fn configured_mode() -> HapticsMode {
+    if let Ok(env_val) = std::env::var("WHEEKBOARD_HAPTICS") {
+        return match env_val.trim().to_lowercase().as_str() {
+            "direct" => HapticsMode::Direct,
+            "feedbackd" => HapticsMode::FeedbackdOnly,
+            "disabled" | "off" | "none" => HapticsMode::Disabled,
+            _ => HapticsMode::Auto,
+        };
+    }
+
+    let settings = gio::Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
+    match settings.string("haptics-backend").as_str() {
+        "direct" => HapticsMode::Direct,
+        "feedbackd" => HapticsMode::FeedbackdOnly,
+        "disabled" => HapticsMode::Disabled,
+        _ => HapticsMode::Auto,
     }
 }
 
@@ -375,14 +408,25 @@ fn get_hidraw_interface_num(hidraw_name: &str) -> Option<u32> {
     None
 }
 
-fn probe_backend() -> Backend {
-    // 1. Prioritize feedbackd when available on session D-Bus (Phosh / mobile Linux)
-    if let Ok(conn) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) {
-        if feedbackd_available(&conn) {
-            return Backend::Feedbackd(conn);
+fn probe_backend(mode: HapticsMode) -> Backend {
+    if mode == HapticsMode::Disabled {
+        return Backend::None;
+    }
+
+    // 1. Check feedbackd when in Auto or FeedbackdOnly mode
+    if matches!(mode, HapticsMode::Auto | HapticsMode::FeedbackdOnly) {
+        if let Ok(conn) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) {
+            if feedbackd_available(&conn) {
+                return Backend::Feedbackd(conn);
+            }
+        }
+        if mode == HapticsMode::FeedbackdOnly {
+            return Backend::None;
         }
     }
-    let mut targets = Vec::new();
+
+    let mut targets: Vec<DirectTarget> = Vec::new();
+
     // 2. Steam Deck direct hidraw (VID 28de, PID 1205, USB interface 2)
     if let Ok(entries) = fs::read_dir("/dev") {
         let mut hidraws: Vec<String> = entries
@@ -513,4 +557,14 @@ pub extern "C" fn wheekboard_haptics_press() {
 #[no_mangle]
 pub extern "C" fn wheekboard_haptics_release() {
     trigger(true);
+}
+
+/// Reconfigures the haptics manager when the haptics-backend setting changes.
+/// This allows immediate response to settings changes.
+pub fn reconfigure() {
+    if let Ok(mut guard) = HAPTICS.lock() {
+        if let Some(mgr) = guard.as_mut() {
+            mgr.reconfigure();
+        }
+    }
 }
