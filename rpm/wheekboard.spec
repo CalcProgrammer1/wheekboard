@@ -5,7 +5,7 @@
 
 Name:           wheekboard
 Version:        1.44.0
-Release:        1.alpha0%{?dist}
+Release:        1%{?dist}
 Summary:        On-screen keyboard for Wayland
 
 License:        GPLv3+
@@ -74,5 +74,14 @@ rm -f %{buildroot}%{_datadir}/glib-2.0/schemas/gschemas.compiled
 %{_datadir}/glib-2.0/schemas/com.gitlab.CalcProgrammer1.Wheekboard.gschema.xml
 
 %changelog
-* Fri Dec 11 2026 Adam Honse <calcprogrammer1@gmail.com> - 1.44.0-1.alpha0
-- Initial RPM packaging
+* Sun Dec 20 2026 Adam Honse <calcprogrammer1@gmail.com> - 1.44.0
+  - First Wheekboard release after forking from Squeekboard
+  - Added a common API for keyboard backend and implementations for Wayland input_method_v2, Wayland input_method_v1, and uinput
+  - Added AppImage build script
+  - Scaling is now based on percentage of screen height
+  - Setting to pin the keyboard to a specific display
+  - New layout overlays Full and Full Compact
+  - Settings menu and tray icon for accessing keyboard when hidden
+  - Steam-inspired keyboard theme
+  - Optional direct evdev haptics backend
+  - Improved multitouch support

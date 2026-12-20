@@ -1,3 +1,21 @@
+wheekboard 1.44.0
+-----------------
+Released December 20, 2026
+* Changes
+    * First Wheekboard release after forking from Squeekboard
+* New Features
+    * Added a common API for keyboard backend and implementations for Wayland input_method_v2, Wayland input_method_v1, and uinput
+    * Added AppImage build script
+    * Scaling is now based on percentage of screen height
+    * Setting to pin the keyboard to a specific display
+    * New layout overlays Full and Full Compact
+    * Settings menu and tray icon for accessing keyboard when hidden
+    * Steam-inspired keyboard theme
+    * Optional direct evdev haptics backend
+    * Improved multitouch support
+* Contributors
+    * Adam Honse
+
 squeekboard 1.43.0
 ------------------
 Released November 2024

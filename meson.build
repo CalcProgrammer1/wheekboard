@@ -1,7 +1,7 @@
 project(
     'wheekboard',
     'c', 'rust',
-    version: '1.44.0-alpha0',
+    version: '1.44.0',
     license: 'GPLv3',
     meson_version: '>=1.0.0',
     default_options: [
