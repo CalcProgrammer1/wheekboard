@@ -1,15 +1,19 @@
-*🐹 wheekboard 🐹* - a Wayland on-screen keyboard
-========================================
+*🐹 Wheekboard 🐹*
+==================
 
-*Wheekboard* is an on-screen keyboard for Wayland, primarily designed for smartphones, tablets, handhelds, and other devices with touchscreens.
+Wheekboard is an on-screen keyboard for Wayland, primarily designed for smartphones, tablets, handhelds, and other devices with touchscreens.  It is a fork
+of Squeekboard.  It aims to expand the capabilities that squeekboard provides to more environments and hardware devices.
 
-As it is a fork of squeekboard, it still squeaks because some Rust got inside, but it's a different kind of squeak.
+The focus of Wheekboard's development has been to create a full-function on-screen keyboard for KDE Plasma, among other environments.  Squeekboard provides an
+excellent starting point as it already supports custom layouts with modifiers, functional keys, and everything needed for both keyboard shortcuts and terminal
+usage.  Wheekboard expands squeekboard's support to more platforms including Plasma by implementing the input_method_v1 protocol as well as uinput backends.  It
+also adds two new layout overlays, Full and Full Compact, which have all of these additional keys available.  It has been designed for use on gaming handhelds
+including the Steam Deck, AYN Thor, Retroid devices, and others.  On dual-screen handhelds like the Thor, Wheekboard allows pinning the keyboard to a specific
+display, allowing the keyboard to always show on the bottom screen.  Wheekboard also expands the haptic support, which originally required feedbackd and was
+targeted at phones and tablets only, to additionally provide a direct evdev haptics backend for gaming handhelds.  Finally, multitouch support has been improved,
+allowing holding down modifiers like Shift, Ctrl, Alt while touching other keys.  Depending on backend, holding multiple keys at once is also possible.
 
-Wheekboard is focused on expanding squeekboard's capabilities.  It aims to work across all Wayland environments, not just Phosh.  It is mainly being optimized to work on KDE Plasma Wayland.  I'd like it to be a viable input method for devices running SteamOS and SteamOS-like distros, as KDE's included OSK is very limited.  Wheekboard allows all modifiers and functional keys, and being build on top of squeekboard, supports custom layouts defined in yaml files.
-
-This project has been developed with the assistance of free AI tools (primarily beam-free and laguna-s-2.1-free).  I'm not well versed in Rust but Squeekboard
-was my favorite OSK in Linux and it's been sitting relatively abandoned for a while.  I'd rather put free AI tools to work to get what I want than live with
-Squeekboard's flaws.  After each round of AI changes I've gone through manually and cleaned up unnecessary changes and done a sanity check.
+Note: This project has been developed with the assistance of a combination of free and local AI tools.
 
 Features
 --------
@@ -20,8 +24,9 @@ Features
 - Custom keyboard layouts defined in yaml
 - Input purpose dependent keyboard layouts
 - DBus interface to show and hide
-- Use Wayland input method protocol to submit text
+- Use Wayland input method v2 protocol to submit text
 - Use Wayland virtual keyboard protocol
+- Use feedbackd for haptics
 
 ### New Wheekboard Features
 
@@ -31,12 +36,45 @@ Features
   - UInput
 - Proper Wayland fractional scaling support
 - Cleaner scaling settings, based on percentage of screen height
+- Pinning the keyboard to a specific display
+- Additional Full and Full Compact layouts
 - Allow custom filenames for .yaml layouts rather than just the existing layout names
 - Settings window
 - Tray icon for toggling keyboard and accessing settings while hidden
+- Selected layout saved across sessions
+- Multitouch support for holding modifiers
+- Haptics support with or without feedbackd
+- Optional Steam-inspired theme
 
-Creating layouts
--------------------
+Tested Devices and Operating Systems
+------------------------------------
+
+- Nura (formerly postmarketOS)
+  - OnePlus 6 (Phosh)
+  - OnePlus 6T (Phosh)
+  - Xiaomi Pad 5 Pro (KDE Plasma)
+- ArmadaOS
+  - AYN Thor (KDE Plasma)
+  - Retroid Pocket Nova (KDE Plasma)
+- SteamOS
+  - Steam Deck OLED (KDE Plasma)
+
+Available Packages
+------------------
+
+Wheekboard build are available for the following platforms:
+
+- AppImage
+  - Universal support, good for immutable distributions
+  - Tested on SteamOS and ArmadaOS
+- Debian
+- Fedora
+  - Tested on ArmadaOS with rpm-ostree
+- Alpine
+  - Tested on Nura (formerly postmarketOS)
+
+Creating Layouts
+----------------
 
 If you want to work on layouts, check out the [guide](doc/tutorial.md).
 
@@ -59,6 +97,8 @@ $ ninja
 ```
 
 To run tests use `ninja test`. To install wheekboard run `ninja install`.
+
+If you want to build a portable AppImage, run the `build-appimage.sh` script.
 
 Running
 -------
@@ -92,16 +132,7 @@ $ src/wheekboard --force-show
 This is useful when no D-Bus service is available to request the keyboard, so it
 starts visible instead of hidden with no way to show it.
 
-### What the compositor has to support
-
-A compatible compositor has to support the protocols:
-
-- layer-shell
-- virtual-keyboard-v1
-
-It's strongly recommended to support:
-
-- input-method-v2
+The AppImage can be run with the `--setup` argument to register Wheekboard desktop entries, including as an option in the KDE Virtual Keyboards list.
 
 Settings
 --------
