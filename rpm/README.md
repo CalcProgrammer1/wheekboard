@@ -21,7 +21,7 @@ sudo dnf install rpm-build rpmdevtools meson ninja-build
 rpmdev-setuptree
 
 # Create source tarball
-tar -czf ~/rpmbuild/SOURCES/wheekboard-1.44.0.tar.gz --transform "s/^./wheekboard-1.44.0/" .
+tar -czf ~/rpmbuild/SOURCES/wheekboard-1.45.0-alpha0.tar.gz --transform "s/^./wheekboard-1.45.0-alpha0/" .
 
 # Copy spec file
 mkdir -p ~/rpmbuild/SPECS

@@ -4,8 +4,8 @@
 # Note: Build uses meson with explicit commands
 
 Name:           wheekboard
-Version:        1.44.0
-Release:        1%{?dist}
+Version:        1.45.0
+Release:        1.alpha0%{?dist}
 Summary:        On-screen keyboard for Wayland
 
 License:        GPLv3+
