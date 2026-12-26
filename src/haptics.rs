@@ -142,6 +142,14 @@ fn test_bit(bits: &[u8], bit: usize) -> bool {
     byte < bits.len() && (bits[byte] & mask) != 0
 }
 
+#[derive(Debug, Clone, Copy)]
+struct HapticSettings {
+    press_time: u16,
+    press_strength: f64,
+    release_time: u16,
+    release_strength: f64,
+}
+
 enum DirectTarget {
     SteamDeckHidraw { file: File },
     EvdevRumble { file: File, slot_id: i16 },
@@ -149,15 +157,21 @@ enum DirectTarget {
 }
 
 impl DirectTarget {
-    fn trigger(&self, is_release: bool) -> bool {
+    fn trigger(&self, is_release: bool, settings: &HapticSettings) -> bool {
         match self {
             DirectTarget::SteamDeckHidraw { file } => {
                 // Report 0x8F (ID_TRIGGER_HAPTIC_PULSE): side 0 = Right LRA, side 1 = Left LRA
-                let (on_us, off_us, count): (u16, u16, u16) = if is_release {
-                    (1200, 1200, 3)
+                // Map duration (ms) and strength (0-1.0) to the protocol's on_us, off_us, count
+                // on_us = duration * strength (intensity factor scales the pulse duration)
+                let (duration_ms, strength) = if is_release {
+                    (settings.release_time, settings.release_strength)
                 } else {
-                    (2500, 1500, 5)
+                    (settings.press_time, settings.press_strength)
                 };
+                // Scale the on_us by both duration and strength
+                let on_us = (duration_ms as f64 * 1000.0 * strength) as u16;
+                let off_us = (on_us / 2).max(100) as u16; // off is ~50% of on, minimum 100us
+                let count: u16 = if is_release { 3 } else { 5 };
 
                 for side in [0u8, 1u8] {
                     let mut buf = [0u8; 65];
@@ -184,13 +198,20 @@ impl DirectTarget {
             }
             DirectTarget::EvdevRumble { file, slot_id } => {
                 let fd = file.as_raw_fd();
-                let (length_ms, strong, weak) = if is_release {
-                    (9, 0x0000, 0x2800)
+                // Convert strength from 0.0-1.0 to 0-0xFFFF range
+                let strength = if is_release {
+                    settings.release_strength
                 } else {
-                    (16, 0x2000, 0x5500)
+                    settings.press_strength
                 };
+                let duration_ms = if is_release {
+                    settings.release_time
+                } else {
+                    settings.press_time
+                };
+                let magnitude = (strength * 0xFFFF as f64) as u16;
                 // Update existing slot in-place so single-slot drivers (qcom-hv-haptics) work without ENOSPC
-                let _ = upload_rumble(fd, length_ms, strong, weak, *slot_id);
+                let _ = upload_rumble(fd, duration_ms, magnitude, magnitude, *slot_id);
 
                 let ev = InputEvent {
                     time: Timeval {
@@ -211,8 +232,14 @@ impl DirectTarget {
                 written == std::mem::size_of::<InputEvent>() as isize
             }
             DirectTarget::SysfsVibrator => {
-                let dur = if is_release { "8" } else { "15" };
-                fs::write("/sys/class/leds/vibrator/duration", dur).is_ok()
+                let dur = if is_release {
+                    settings.release_time.to_string()
+                } else {
+                    settings.press_time.to_string()
+                };
+                // Note: sysfs vibrator strength is not configurable via duration
+                // Duration controls how long the vibration lasts
+                fs::write("/sys/class/leds/vibrator/duration", &dur).is_ok()
                     && fs::write("/sys/class/leds/vibrator/activate", "1").is_ok()
             }
         }
@@ -253,6 +280,8 @@ impl HapticsManager {
         }
 
         let mut needs_rescan = false;
+        // Read haptic settings for direct backend
+        let settings = read_haptic_settings();
         match &self.backend {
             Backend::Feedbackd(conn) => {
                 // Standard feedbackd only triggers on button press; skip release unless desired
@@ -262,7 +291,7 @@ impl HapticsManager {
             }
             Backend::Direct(targets) => {
                 for target in targets {
-                    if !target.trigger(is_release) {
+                    if !target.trigger(is_release, &settings) {
                         needs_rescan = true;
                     }
                 }
@@ -301,6 +330,16 @@ fn configured_mode() -> HapticsMode {
         "feedbackd" => HapticsMode::FeedbackdOnly,
         "disabled" => HapticsMode::Disabled,
         _ => HapticsMode::Auto,
+    }
+}
+
+fn read_haptic_settings() -> HapticSettings {
+    let settings = gio::Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
+    HapticSettings {
+        press_time: settings.int("haptics-press-time") as u16,
+        press_strength: settings.double("haptics-press-strength") / 100.0,
+        release_time: settings.int("haptics-release-time") as u16,
+        release_strength: settings.double("haptics-release-strength") / 100.0,
     }
 }
 

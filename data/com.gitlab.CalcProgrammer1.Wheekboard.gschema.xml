@@ -118,6 +118,30 @@
     <summary>Haptic feedback backend</summary>
     <description>Which haptic feedback backend to use: 'auto' (prioritize feedbackd, fall back to direct hardware), 'direct' (bypass feedbackd and use hidraw/evdev/sysfs directly), 'feedbackd', or 'disabled'.</description>
   </key>
+  <key name="haptics-press-time" type="i">
+    <range min="0" max="1000"/>
+    <default>100</default>
+    <summary>Press haptic duration in milliseconds</summary>
+    <description>Duration of the haptic pulse when a key is pressed, in milliseconds. Applies to direct haptic backends (Steam Deck, evdev, sysfs).</description>
+  </key>
+  <key name="haptics-press-strength" type="d">
+    <range min="0" max="100"/>
+    <default>100</default>
+    <summary>Press haptic strength as percentage</summary>
+    <description>Strength of the haptic pulse when a key is pressed, as a percentage (0-100). Applies to direct haptic backends (Steam Deck, evdev, sysfs).</description>
+  </key>
+  <key name="haptics-release-time" type="i">
+    <range min="0" max="1000"/>
+    <default>50</default>
+    <summary>Release haptic duration in milliseconds</summary>
+    <description>Duration of the haptic pulse when a key is released, in milliseconds. Applies to direct haptic backends (Steam Deck, evdev, sysfs).</description>
+  </key>
+  <key name="haptics-release-strength" type="d">
+    <range min="0" max="100"/>
+    <default>50</default>
+    <summary>Release haptic strength as percentage</summary>
+    <description>Strength of the haptic pulse when a key is released, as a percentage (0-100). Applies to direct haptic backends (Steam Deck, evdev, sysfs).</description>
+  </key>
   </schema>
 </schemalist>
 

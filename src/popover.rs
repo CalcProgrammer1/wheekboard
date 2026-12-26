@@ -543,6 +543,7 @@ pub fn open_settings_dialog(backend_name: &'static str) {
     dialog.set_title("Wheekboard Settings");
     dialog.add_button("Close", gtk::ResponseType::Close);
     dialog.set_default_response(gtk::ResponseType::Close);
+    dialog.set_default_size(500, 400);
 
     let content = dialog.content_area();
     let grid = gtk::Grid::new();
@@ -552,7 +553,11 @@ pub fn open_settings_dialog(backend_name: &'static str) {
     grid.set_margin_bottom(12);
     grid.set_margin_start(12);
     grid.set_margin_end(12);
-    content.pack_start(&grid, true, true, 0);
+
+    let scroll = gtk::ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>);
+    scroll.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
+    scroll.add(&grid);
+    content.pack_start(&scroll, true, true, 0);
 
     let mut row = 0;
     // Version information
@@ -699,6 +704,46 @@ pub fn open_settings_dialog(backend_name: &'static str) {
             crate::haptics::reconfigure();
         });
         grid.attach(&combo, 1, row, 1, 1);
+        row += 1;
+    }
+    // haptics press time
+    {
+        let label = gtk::Label::new(Some("Press haptic duration (ms)"));
+        label.set_halign(gtk::Align::Start);
+        grid.attach(&label, 0, row, 1, 1);
+        let spin = gtk::SpinButton::with_range(0.0, 1000.0, 1.0);
+        settings.bind("haptics-press-time", &spin, "value").build();
+        grid.attach(&spin, 1, row, 1, 1);
+        row += 1;
+    }
+    // haptics press strength
+    {
+        let label = gtk::Label::new(Some("Press haptic strength (%)"));
+        label.set_halign(gtk::Align::Start);
+        grid.attach(&label, 0, row, 1, 1);
+        let spin = gtk::SpinButton::with_range(0.0, 100.0, 1.0);
+        settings.bind("haptics-press-strength", &spin, "value").build();
+        grid.attach(&spin, 1, row, 1, 1);
+        row += 1;
+    }
+    // haptics release time
+    {
+        let label = gtk::Label::new(Some("Release haptic duration (ms)"));
+        label.set_halign(gtk::Align::Start);
+        grid.attach(&label, 0, row, 1, 1);
+        let spin = gtk::SpinButton::with_range(0.0, 1000.0, 1.0);
+        settings.bind("haptics-release-time", &spin, "value").build();
+        grid.attach(&spin, 1, row, 1, 1);
+        row += 1;
+    }
+    // haptics release strength
+    {
+        let label = gtk::Label::new(Some("Release haptic strength (%)"));
+        label.set_halign(gtk::Align::Start);
+        grid.attach(&label, 0, row, 1, 1);
+        let spin = gtk::SpinButton::with_range(0.0, 100.0, 1.0);
+        settings.bind("haptics-release-strength", &spin, "value").build();
+        grid.attach(&spin, 1, row, 1, 1);
         row += 1;
     }
 
