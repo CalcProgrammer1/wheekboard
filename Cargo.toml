@@ -36,7 +36,7 @@ zbus = "1.9"
 zvariant = "2.10"
 zvariant_derive = "2.10"
 xkbcommon = { version = "0.8", features = ["wayland"] }
-field-offset = "=0.3.6"
+field-offset = "=0.3.8"
 
 [dependencies.cairo-rs]
 version = "0.18"
