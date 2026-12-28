@@ -30,3 +30,11 @@ export RUSTFLAGS = --remap-path-prefix=$(CURDIR)=/remap-pwd $(xgot)
 # TODO: Remove this, after Squeekboard can also be built with Debian packages only.
 execute_before_dh_auto_configure:
 	cargo vendor
+
+# For Debian builds, dh-cargo sets up its own Cargo configuration
+# via a generated .cargo/config.toml that replaces crates.io with vendored sources.
+# Remove Cargo.lock so dh-cargo can use Debian-packaged crate versions
+# instead of the locked versions we track for non-Debian builds.
+override_dh_auto_configure:
+	rm -f Cargo.lock
+	dh_auto_configure

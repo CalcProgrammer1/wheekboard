@@ -48,6 +48,9 @@ endforeach
 # due to the way Cargo builds executables
 # and the need to call it manually.
 
+# Get build type for cargo
+cargo_buildtype = get_option('buildtype')
+
 # This is the list of tested builtin layouts.
 # Please keep each block alphabetical!
 # Please keep shapes (with _) on the same line,
@@ -133,7 +136,8 @@ foreach layout : [
     test(
         'test_layout_' + layout,
         cargo_script,
-        args: ['run'] + cargo_build_flags
+        args: [cargo_src_dir, cargo_build_dir, cargo_buildtype, 'run']
+            + cargo_build_flags
             + ['--example', 'test_layout', '--', layout]
             + extra,
         timeout: timeout,
@@ -146,7 +150,8 @@ endif
 if get_option('find_orphans')
     test('test_find_orphans',
         cargo_script,
-        args: ['run'] + cargo_build_flags
+        args: [cargo_src_dir, cargo_build_dir, cargo_buildtype, 'run']
+            + cargo_build_flags
             + ['--example', 'find_orphan_layouts',
                 '--', meson.project_source_root() + '/data/keyboards/'],
         timeout: timeout,

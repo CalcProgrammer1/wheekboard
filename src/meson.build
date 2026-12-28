@@ -69,7 +69,7 @@ rslibs = custom_target(
     output: ['librs.a'],
     install: false,
     console: true,
-    command: [cargo_build] + ['@OUTPUT@', '--lib'] + cargo_build_flags,
+    command: [cargo_build, cargo_src_dir, cargo_build_dir, get_option('buildtype')] + ['@OUTPUT@', '--lib'] + cargo_build_flags,
 )
 
 build_rstests = custom_target(
@@ -83,14 +83,14 @@ build_rstests = custom_target(
     output: ['src'],
     install: false,
     console: true,
-    command: [cargo_script, 'test', '--no-run'] + cargo_build_flags,
+    command: [cargo_script, cargo_src_dir, cargo_build_dir, get_option('buildtype'), 'test', '--no-run'] + cargo_build_flags,
     depends: [rslibs], # no point building tests if the code itself fails
 )
 
 test(
     'rstest',
     cargo_script,
-    args: ['test'] + cargo_build_flags + ['--', '--test-threads=1'],
+    args: [cargo_src_dir, cargo_build_dir, get_option('buildtype'), 'test'] + cargo_build_flags + ['--', '--test-threads=1'],
     env: ['SOURCE_DIR=' + meson.project_source_root(), 'GSETTINGS_SCHEMA_DIR=' + meson.current_build_dir() + '/data', 'GSETTINGS_BACKEND=memory'],
     # This is a whole Cargo-based test suite, let it run for a while
     timeout: 900,

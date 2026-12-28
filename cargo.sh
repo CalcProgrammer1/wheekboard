@@ -4,22 +4,32 @@
 # while keeping the artifact directory within the build tree
 # instead of the source tree
 
-set -e
+set -eu
 
-SCRIPT_PATH="$(realpath "$0")"
-SOURCE_DIR="$(dirname "$SCRIPT_PATH")"
+SRC_DIR="$1"
+BUILD_DIR="$2"
+BUILDTYPE="$3"
 
-CARGO_TARGET_DIR="$(pwd)"
-export CARGO_TARGET_DIR
+shift 3
 
-GSETTINGS_SCHEMA_DIR="${CARGO_TARGET_DIR}/data:${GSETTINGS_SCHEMA_DIR}"
-export GSETTINGS_SCHEMA_DIR
+# Use manifest-path pointing to repo root (where Cargo.toml lives)
+# Use target-dir pointing to build directory for artifacts
+TARGET_ARGS="--manifest-path ${SRC_DIR}/Cargo.toml --target-dir ${BUILD_DIR}/cargo-target"
 
-cd "$SOURCE_DIR"
+# --locked ensures Cargo.lock is used, but skip it for Debian builds where dh-cargo manages dependencies
+if [ -f "${SRC_DIR}/Cargo.lock" ]; then
+    TARGET_ARGS="${TARGET_ARGS} --locked"
+fi
 
-# the 'run" command takes arguments at the end,
-# so --manifest-path must not be last
-CMD="$1"
-shift
-cargo "$CMD" --manifest-path "$CARGO_TARGET_DIR"/Cargo.toml "$@"
+if [ "$BUILDTYPE" = "release" ]; then
+    TARGET_ARGS="${TARGET_ARGS} --release"
+fi
+
+# First argument after shift is the cargo subcommand (build, test, run, etc.)
+# If no arguments, default to 'build'
+if [ $# -eq 0 ]; then
+    set -- build
+fi
+
+cargo "$@" ${TARGET_ARGS}
 

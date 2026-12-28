@@ -91,25 +91,15 @@ summary = [
 ]
 message('\n'.join(summary))
 
-# 'rust-analyzer' does not work correctly, when the paths in 'Cargo.toml' have '@path@' in them.
-cp = find_program('cp')
-sed = find_program('sed')
-copy_cargo_toml = run_command('cp', 'Cargo.toml', 'meson_Cargo.toml.in', check: true)
-prepare_cargo_toml = run_command('sed', '-i', 's/path = "/path = "@path@\//', 'meson_Cargo.toml.in', check: true)
-
-path_data = configuration_data()
-path_data.set('path', meson.project_source_root())
-cargo_toml = configure_file(
-    input: 'meson_Cargo.toml.in',
-    output: 'Cargo.toml',
-    configuration: path_data,
-)
-
 cargo_build_flags += ['--features', 'zbus_v1_5,clap_v4']
 
 dep_cargo = find_program('cargo')
 cargo_script = find_program('cargo.sh')
 cargo_build = find_program('cargo_build.py')
+
+# Cargo directory paths for the wrapper scripts
+cargo_src_dir = meson.project_source_root()
+cargo_build_dir = meson.project_build_root()
 
 subdir('data')
 subdir('po')
