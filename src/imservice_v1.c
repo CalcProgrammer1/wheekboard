@@ -1,6 +1,7 @@
 #include "input-method-unstable-v1-client-protocol.h"
 #include "virtual-keyboard-unstable-v1-client-protocol.h"
 
+#include <glib.h>
 #include <string.h>
 #include <unistd.h>
 #include "submission.h"
@@ -44,6 +45,76 @@ static const struct zwp_input_method_context_v1_listener context_listener = {
     .preferred_language = imservice_handle_preferred_language,
 };
 
+static void
+grabbed_keyboard_keymap(void *data, struct wl_keyboard *keyboard, uint32_t format,
+                        int32_t fd, uint32_t size)
+{
+    (void)data;
+    (void)keyboard;
+    (void)format;
+    (void)size;
+    if (fd >= 0) {
+        close(fd);
+    }
+}
+
+static void
+grabbed_keyboard_enter(void *data, struct wl_keyboard *keyboard, uint32_t serial,
+                       struct wl_surface *surface, struct wl_array *keys)
+{
+    (void)data;
+    (void)keyboard;
+    (void)serial;
+    (void)surface;
+    (void)keys;
+}
+
+static void
+grabbed_keyboard_leave(void *data, struct wl_keyboard *keyboard, uint32_t serial,
+                       struct wl_surface *surface)
+{
+    (void)data;
+    (void)keyboard;
+    (void)serial;
+    (void)surface;
+}
+
+static void
+grabbed_keyboard_key(void *data, struct wl_keyboard *keyboard, uint32_t serial,
+                     uint32_t time, uint32_t key, uint32_t state)
+{
+    (void)keyboard;
+    zwp_input_method_context_v1_key(data, serial, time, key, state);
+}
+
+static void
+grabbed_keyboard_modifiers(void *data, struct wl_keyboard *keyboard, uint32_t serial,
+                           uint32_t depressed, uint32_t latched, uint32_t locked,
+                           uint32_t group)
+{
+    (void)keyboard;
+    zwp_input_method_context_v1_modifiers(data, serial, depressed, latched, locked, group);
+}
+
+static void
+grabbed_keyboard_repeat_info(void *data, struct wl_keyboard *keyboard, int32_t rate,
+                             int32_t delay)
+{
+    (void)data;
+    (void)keyboard;
+    (void)rate;
+    (void)delay;
+}
+
+static const struct wl_keyboard_listener grabbed_keyboard_listener = {
+    .keymap = grabbed_keyboard_keymap,
+    .enter = grabbed_keyboard_enter,
+    .leave = grabbed_keyboard_leave,
+    .key = grabbed_keyboard_key,
+    .modifiers = grabbed_keyboard_modifiers,
+    .repeat_info = grabbed_keyboard_repeat_info,
+};
+
 /// Un-inlined
 struct zwp_input_method_v1 *imservice_manager_get_input_method(struct zwp_input_method_v1 *im) {
     return im;
@@ -85,10 +156,28 @@ eek_input_method_keysym(struct zwp_input_method_context_v1 *ctx, uint32_t serial
     zwp_input_method_context_v1_keysym(ctx, serial, time, sym, state, modifiers);
 }
 
-void
+struct wl_keyboard *
 eek_input_method_grab_keyboard(struct zwp_input_method_context_v1 *ctx)
 {
-    zwp_input_method_context_v1_grab_keyboard(ctx);
+    struct wl_keyboard *keyboard = zwp_input_method_context_v1_grab_keyboard(ctx);
+    if (!keyboard) {
+        g_warning("Failed to create grabbed keyboard");
+        return NULL;
+    }
+    if (wl_keyboard_add_listener(keyboard, &grabbed_keyboard_listener, ctx) < 0) {
+        g_warning("Failed to add listener to grabbed keyboard");
+        wl_keyboard_destroy(keyboard);
+        return NULL;
+    }
+    return keyboard;
+}
+
+void
+eek_input_method_destroy_keyboard(struct wl_keyboard *keyboard)
+{
+    if (keyboard) {
+        wl_keyboard_destroy(keyboard);
+    }
 }
 
 void

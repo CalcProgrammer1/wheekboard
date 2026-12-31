@@ -44,9 +44,21 @@ pub mod c {
         }
     }
 
+    /// struct wl_keyboard*
+    #[repr(transparent)]
+    #[derive(Clone, Copy)]
+    pub struct Keyboard(*const c_void);
+
+    impl Keyboard {
+        pub fn null() -> Self {
+            Self(ptr::null())
+        }
+    }
+
     #[allow(improper_ctypes)]
     extern "C" {
         fn imservice_destroy_im(im: InputMethod);
+        pub fn eek_input_method_destroy_keyboard(keyboard: Keyboard);
 
         // IMService will never be dereferenced in C
         pub fn imservice_connect_listeners(im: InputMethod, imservice: *const IMService);
@@ -57,7 +69,7 @@ pub mod c {
         pub fn eek_input_method_key(im: InputMethod, serial: u32, time: u32, key: u32, state: u32);
         pub fn eek_input_method_keysym(im: InputMethod, serial: u32, time: u32, sym: u32, state: u32, modifiers: u32);
         pub fn eek_input_method_modifiers(im: InputMethod, serial: u32, depressed: u32, latched: u32, locked: u32, group: u32);
-        pub fn eek_input_method_grab_keyboard(im: InputMethod);
+        pub fn eek_input_method_grab_keyboard(im: InputMethod) -> Keyboard;
     }
     
     // The following defined in Rust. TODO: wrap naked pointers to Rust data inside RefCells to prevent multiple writers
@@ -71,15 +83,16 @@ pub mod c {
     {
         if imservice.is_null() { return; }
         let imservice: &mut IMService = unsafe { &mut *imservice };
+        unsafe {
+            c::eek_input_method_destroy_keyboard(imservice.keyboard);
+        }
         imservice.im = context;
         unsafe {
             c::imservice_connect_context_listeners(context, imservice as *const IMService);
         }
         // Grab the keyboard so the compositor will send keyboard events
         // to this input method context (needed for modifier keys and control keys in KWin)
-        unsafe {
-            c::eek_input_method_grab_keyboard(context);
-        }
+        imservice.keyboard = unsafe { c::eek_input_method_grab_keyboard(context) };
         imservice.preedit_string = String::new();
         imservice.pending = IMProtocolState {
             active: true,
@@ -103,6 +116,10 @@ pub mod c {
                 ..imservice.pending.clone()
             };
             imservice.current.active = false;
+            unsafe {
+                c::eek_input_method_destroy_keyboard(imservice.keyboard);
+            }
+            imservice.keyboard = c::Keyboard::null();
             if !context.is_null() {
                 unsafe { c::imservice_destroy_im(context); }
             }
@@ -353,6 +370,7 @@ impl Default for IMProtocolState {
 pub struct IMService {
     /// Owned reference (still created and destroyed in C)
     pub im: c::InputMethod,
+    keyboard: c::Keyboard,
     sender: main::EventLoop,
 
     pending: IMProtocolState,
@@ -375,6 +393,7 @@ impl IMService {
         // so it needs to stay in the same place in memory via Box
         let imservice = Box::new(IMService {
             im,
+            keyboard: c::Keyboard::null(),
             sender,
             pending: IMProtocolState::default(),
             current: IMProtocolState::default(),
