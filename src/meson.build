@@ -91,9 +91,10 @@ test(
     'rstest',
     cargo_script,
     args: [cargo_src_dir, cargo_build_dir, get_option('buildtype'), 'test'] + cargo_build_flags + ['--', '--test-threads=1'],
-    env: ['SOURCE_DIR=' + meson.project_source_root(), 'GSETTINGS_SCHEMA_DIR=' + meson.current_build_dir() + '/data', 'GSETTINGS_BACKEND=memory'],
+    env: ['SOURCE_DIR=' + meson.project_source_root(), 'GSETTINGS_SCHEMA_DIR=' + join_paths(meson.project_build_root(), 'data'), 'GSETTINGS_BACKEND=memory'],
     # This is a whole Cargo-based test suite, let it run for a while
     timeout: 900,
+    is_parallel: false,
     depends: [build_rstests],
 )
 

@@ -169,7 +169,9 @@ Reference documentation can be generated using:
 
 ```sh
 $ cd squeekboard_build/
-$ .../squeekboard_source/cargo.sh doc --no-deps --document-private-items
+$ .../squeekboard_source/cargo.sh \
+    .../squeekboard_source "$PWD" debugoptimized \
+    doc --no-deps --document-private-items
 ```
 
 as well as found [online](https://world.pages.gitlab.gnome.org/Phosh/squeekboard/doc/rs/).
@@ -253,11 +255,12 @@ Maintenance
 
 Squeekboard uses Rust & Cargo for some of its dependencies.
 
-Use the `cargo.sh` script for maintaining the Cargo part of the build. The script takes the usual Cargo commands, after the first 2 positional arguments: source directory, and output artifact. So, `cargo test` becomes:
+Use the `cargo.sh` script for maintaining the Cargo part of the build. It
+takes the source directory, build directory, and build type before the usual
+Cargo command and arguments. For example:
 
 ```sh
-$ cd build_dir
-$ sh /source_path/cargo.sh test
+$ sh /source_path/cargo.sh /source_path /build_path debug test
 ```
 
 ### Cargo dependencies
@@ -277,10 +280,9 @@ Bug-fix-releases should be made more often, preferably directly after important 
 ### 1. Update `Cargo.lock`
 
 ```sh
-$ cd squeekboard-build
-$ .../squeekboard-source/cargo.sh update
-$ ninja test
-$ cp ./Cargo.lock .../squeekboard-source
+$ .../squeekboard-source/cargo.sh \
+    .../squeekboard-source .../squeekboard-build debug update
+$ ninja -C .../squeekboard-build test
 ```
 
 Then commit the updated `Cargo.lock`.

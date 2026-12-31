@@ -141,6 +141,7 @@ foreach layout : [
             + ['--example', 'test_layout', '--', layout]
             + extra,
         timeout: timeout,
+        is_parallel: false,
         workdir: meson.project_build_root(),
     )
 endforeach
@@ -155,6 +156,7 @@ if get_option('find_orphans')
             + ['--example', 'find_orphan_layouts',
                 '--', meson.project_source_root() + '/data/keyboards/'],
         timeout: timeout,
+        is_parallel: false,
         workdir: meson.project_build_root(),
     )
 endif
