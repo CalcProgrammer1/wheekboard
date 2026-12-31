@@ -84,6 +84,9 @@ fn find_node(node: &MenuNode, id: i32) -> Option<MenuNode> {
 )]
 trait StatusNotifierWatcher {
     fn register_status_notifier_item(&self, service: &str) -> fdo::Result<()>;
+
+    #[dbus_proxy(property)]
+    fn registered_status_notifier_items(&self) -> fdo::Result<Vec<String>>;
 }
 
 struct SniItem {
@@ -423,8 +426,13 @@ impl SniItem {
 
 pub fn init(state_manager: EventLoop, backend_name: &'static str) {
     std::thread::spawn(move || {
-        if let Err(e) = run_sni_loop(state_manager, backend_name) {
-            eprintln!("SNI tray loop error: {:?}", e);
+        loop {
+            if let Err(e) = run_sni_loop(state_manager.clone(), backend_name) {
+                eprintln!("SNI tray loop error, retrying in 1s: {:?}", e);
+                std::thread::sleep(std::time::Duration::from_secs(1));
+            } else {
+                break;
+            }
         }
     });
 }
@@ -443,18 +451,41 @@ fn run_sni_loop(state_manager: EventLoop, backend_name: &'static str) -> zbus::R
     object_server.at(&SNI_ITEM_OBJECT_PATH.try_into()?, sni_item)?;
     object_server.at(&DBUSMENU_PATH.try_into()?, sni_menu)?;
 
+    let unique_name = connection.unique_name().map(|n| n.to_string()).unwrap_or_default();
+    std::thread::spawn(move || {
+        let watcher_conn = match Connection::new_session() {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("Failed to open watcher D-Bus connection: {:?}", e);
+                return;
+            }
+        };
+        let watcher = match StatusNotifierWatcherProxy::new(&watcher_conn) {
+            Ok(w) => w,
+            Err(e) => {
+                eprintln!("Failed to create StatusNotifierWatcherProxy: {:?}", e);
+                return;
+            }
+        };
 
+        loop {
+            let already_registered = watcher
+                .registered_status_notifier_items()
+                .map(|items| {
+                    items.iter().any(|item| {
+                        item.contains(SNI_ITEM_SERVICE)
+                            || (!unique_name.is_empty() && item.starts_with(&unique_name))
+                    })
+                })
+                .unwrap_or(false);
 
-    // Register this StatusNotifierItem with KDE's StatusNotifierWatcher so
-    // Plasma displays it in its panel. The watcher takes the service name (bus name)
-    // and monitors it for objects implementing org.kde.StatusNotifierItem.
-    let watcher = StatusNotifierWatcherProxy::new(&connection)?;
-    if let Err(e) = watcher.register_status_notifier_item(SNI_ITEM_SERVICE) {
-        eprintln!("Failed to register with SNI watcher: {:?}", e);
-    } else {
-        // Keep the proxy alive; the watcher monitors our D-Bus name and object.
-        let _watcher = watcher;
-    }
+            if !already_registered {
+                let _ = watcher.register_status_notifier_item(SNI_ITEM_SERVICE);
+            }
+
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        }
+    });
 
     loop {
         if let Err(err) = object_server.try_handle_next() {
