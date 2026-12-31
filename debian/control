@@ -52,22 +52,15 @@ Depends:
  fonts-gfs-didot-classic,
 # for the Adwaita-dark theme
  gnome-themes-extra-data,
- ${shlibs:Depends},
- ${misc:Depends},
-Breaks:
- librem5-base (<< 24),
-Description: On-screen keyboard for Wayland
- Virtual keyboard supporting Wayland, built primarily for the Librem 5 phone.
-
-Package: wheekboard-devel
-Architecture: linux-any
-Depends:
+ gir1.2-gtk-3.0,
  python3,
  python3-gi,
  ${shlibs:Depends},
  ${misc:Depends},
-Description: Resources for making Wheekboard layouts
- Tools for creating and testing Wheekboard layouts:
- .
-  * wheekboard-entry
-  * wheekboard-test-layout
+Breaks:
+ librem5-base (<< 24),
+ wheekboard-devel (<< 1.45.0~alpha0-1),
+Replaces:
+ wheekboard-devel (<< 1.45.0~alpha0-1),
+Description: On-screen keyboard for Wayland
+ Virtual keyboard supporting Wayland, built primarily for the Librem 5 phone.

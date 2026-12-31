@@ -4,8 +4,8 @@
 # Note: Build uses meson with explicit commands
 
 Name:           wheekboard
-Version:        1.45.0
-Release:        1.alpha0%{?dist}
+Version:        1.45.0~alpha0
+Release:        1%{?dist}
 Summary:        On-screen keyboard for Wayland
 
 License:        GPLv3+
@@ -38,6 +38,7 @@ BuildRequires:  wayland-protocols-devel
 Requires:       glib2
 Requires:       gtk3
 Requires:       libxkbcommon
+Requires:       python3-gobject
 Requires:       hicolor-icon-theme
 Requires:       fontconfig
 
@@ -74,6 +75,10 @@ rm -f %{buildroot}%{_datadir}/glib-2.0/schemas/gschemas.compiled
 %{_datadir}/glib-2.0/schemas/com.gitlab.CalcProgrammer1.Wheekboard.gschema.xml
 
 %changelog
+* Wed Dec 30 2026 Adam Honse <calcprogrammer1@gmail.com> - 1.45.0~alpha0-1
+  - Consolidate the standard install payload into the wheekboard package
+  - Align the RPM version with the 1.45.0-alpha0 upstream version
+
 * Sun Dec 20 2026 Adam Honse <calcprogrammer1@gmail.com> - 1.44.0
   - First Wheekboard release after forking from Squeekboard
   - Added a common API for keyboard backend and implementations for Wayland input_method_v2, Wayland input_method_v1, and uinput

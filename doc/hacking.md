@@ -299,6 +299,12 @@ It's in the `project(version: xxx)` statement.
 ### 4. Update packaging
 
 Packaging is in the `debian/` directory, and creates builds that can be quickly tested.
+Keep the normal install payload, including helper tools and desktop entries, in
+the single `wheekboard` package. For an upstream version such as
+`1.45.0-alpha0`, use `1.45.0~alpha0` in Debian and RPM package versions and
+`1.45.0_alpha0` in Alpine; Debian revisions, RPM releases, and Alpine `pkgrel`
+remain packaging revisions. Leave debug-symbol splitting to each
+distribution's normal packaging tools.
 
 ```sh
 $ cd squeekboard-source

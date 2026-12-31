@@ -21,7 +21,7 @@ sudo dnf install rpm-build rpmdevtools meson ninja-build
 rpmdev-setuptree
 
 # Create source tarball
-tar -czf ~/rpmbuild/SOURCES/wheekboard-1.45.0-alpha0.tar.gz --transform "s/^./wheekboard-1.45.0-alpha0/" .
+tar -czf ~/rpmbuild/SOURCES/wheekboard-1.45.0~alpha0.tar.gz --transform "s/^./wheekboard-1.45.0~alpha0/" .
 
 # Copy spec file
 mkdir -p ~/rpmbuild/SPECS
@@ -39,7 +39,7 @@ rpmbuild -bb ~/rpmbuild/SPECS/wheekboard.spec
 - `wheekboard` - The on-screen keyboard binary
 - `wheekboard-entry` - A wrapper script for entering text
 - `wheekboard-test-layout` - A tool for testing keyboard layouts
-- Desktop file and GNOME schema
+- Normal and uinput desktop files and GNOME schema
 - `%{_datadir}/wheekboard/keyboards/` - Directory for custom keyboard layouts
 - `%{_datadir}/wheekboard/themes/` - Directory for custom themes
 
