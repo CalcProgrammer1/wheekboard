@@ -70,12 +70,6 @@ build_deb_amd64:
     - rm -f ../*.deb
     - apt-get -y build-dep .
     - apt-get -y install devscripts git
-    - REV=$(git log -1 --format=%h)
-    - VER=$(dpkg-parsechangelog -SVersion)
-    - DEBFULLNAME="Librem5 CI"
-    - EMAIL="librem5-builds@lists.community.puri.sm"
-    - MSG="${MSG:-Automated Debian CI build}"
-    - dch -v"$VER+librem5ci$CI_PIPELINE_ID.$REV" "$MSG"
     - debuild -i -us -uc -b
     - cp ../*.deb .
   only:
@@ -96,12 +90,6 @@ build_deb_arm64:
     - rm -f ../*.deb
     - apt-get -y build-dep .
     - apt-get -y install devscripts git
-    - REV=$(git log -1 --format=%h)
-    - VER=$(dpkg-parsechangelog -SVersion)
-    - DEBFULLNAME="Librem5 CI"
-    - EMAIL="librem5-builds@lists.community.puri.sm"
-    - MSG="${MSG:-Automated Debian CI build}"
-    - dch -v"$VER+librem5ci$CI_PIPELINE_ID.$REV" "$MSG"
     - debuild -i -us -uc -b
     - cp ../*.deb .
   only:
