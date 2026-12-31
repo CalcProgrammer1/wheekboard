@@ -119,6 +119,8 @@ pub mod visibility {
         ForceVisible,
         /// The user requested the panel to go down
         ForceHidden,
+        /// Return to automatic visibility based on input focus
+        Automatic,
     }
 
     #[derive(Clone, PartialEq, Debug, Copy)]
@@ -296,6 +298,7 @@ impl Application {
                 visibility_override: match visibility {
                     visibility::Event::ForceHidden => visibility::State::ForcedHidden,
                     visibility::Event::ForceVisible => visibility::State::ForcedVisible,
+                    visibility::Event::Automatic => visibility::State::NotForced,
                 },
                 ..self
             },
@@ -828,6 +831,37 @@ pub mod test {
             "Failed to release forced visibility: {:?}",
             now.saturating_duration_since(start),
         );
+    }
+
+    #[test]
+    fn automatic_visibility_resumes_after_manual_hide() {
+        let settings = Settings::new("com.gitlab.CalcProgrammer1.Wheekboard");
+        settings
+            .set_string("visibility", "Auto")
+            .expect("visibility setting should accept Auto");
+
+        let now = Instant::now();
+        let state = Application {
+            im: InputMethod::InactiveSince(now),
+            physical_keyboard: Presence::Missing,
+            visibility_override: visibility::State::NotForced,
+            ..application_with_fake_output(now)
+        };
+        let state = state.apply_event(
+            Event::Visibility(visibility::Event::ForceHidden),
+            now,
+        );
+        let state = state.apply_event(
+            Event::InputMethod(InputMethod::Active(imdetails_new())),
+            now,
+        );
+        assert_eq!(state.get_outcome(now).panel, animation::Outcome::Hidden);
+
+        let state = state.apply_event(
+            Event::Visibility(visibility::Event::Automatic),
+            now,
+        );
+        assert_matches!(state.get_outcome(now).panel, animation::Outcome::Visible { .. });
     }
 
     #[test]

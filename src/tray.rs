@@ -123,7 +123,7 @@ impl SniItem {
         let event = if new_forced {
             state::Event::Visibility(state::visibility::Event::ForceVisible)
         } else {
-            state::Event::Visibility(state::visibility::Event::ForceHidden)
+            state::Event::Visibility(state::visibility::Event::Automatic)
         };
         let _ = self.state_manager.clone().send(event);
 
