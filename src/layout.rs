@@ -343,7 +343,13 @@ pub mod c {
                     &button,
                     touch_sequence,
                 );
-                // maybe TODO: draw on the display buffer here
+                // Handle view switching on press for SetView/LockView actions
+                if let Some(btn) = layout.shape.get_button(&button) {
+                    let action = btn.action.clone();
+                    if let Action::SetView(_) | Action::LockView { .. } = action {
+                        layout.apply_view_transition(&action);
+                    }
+                }
                 drawing::queue_redraw(ui_keyboard);
                 unsafe {
                     eek_gtk_keyboard_emit_feedback(ui_keyboard);
@@ -1359,7 +1365,7 @@ mod seat {
         let button = shape.get_button(&button_pos).unwrap();
         let action = button.action.clone();
 
-        // process non-view switching
+        // process non-view switching (view switching now happens on press)
         match action.clone() {
             Action::Submit { text: _, keys: _ }
                 | Action::Erase
@@ -1400,6 +1406,8 @@ mod seat {
                     }
                 }
             },
+            // SetView and LockView: view switching now happens on press, nothing to do here
+            Action::SetView(_) | Action::LockView { .. } => {},
             // Other keys are handled in view switcher before.
             _ => {}
         };
@@ -1433,8 +1441,11 @@ mod seat {
             button_pos,
         );
         
-        // Apply state changes
-        layout.apply_view_transition(&action);
+        // Apply state changes (but skip view transition for view-switching actions
+        // since those now happen on press)
+        if !matches!(action, Action::SetView(_) | Action::LockView { .. }) {
+            layout.apply_view_transition(&action);
+        }
         
         // If the released button was a LatchingModifier and it had been used while held,
         // drop the modifier from submission and reset its state.
